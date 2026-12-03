@@ -31,6 +31,14 @@
           <h2>Registration questionnaire</h2>
           <div class="registration-grid">
             <div class="registration-field registration-field-wide">
+              <label for="realtorProfilePhoto">Profile picture (optional)</label>
+              <input id="realtorProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+              <input id="realtorProfilePhotoValue" name="PROFILE PHOTO" type="hidden" />
+              <div id="realtorProfilePhotoPreviewWrap" class="registration-photo-preview hidden">
+                <img id="realtorProfilePhotoPreview" alt="Realtor profile picture preview" />
+              </div>
+            </div>
+            <div class="registration-field registration-field-wide">
               <label for="realtorName">What is your full name? (REALTORS NAME) <span aria-hidden="true">*</span></label>
               <input id="realtorName" name="REALTORS NAME" type="text" autocomplete="name" required maxlength="200" />
             </div>

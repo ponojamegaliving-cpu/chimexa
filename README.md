@@ -33,6 +33,7 @@ This project is a starter web app based on the field names from the Access file:
 
 - Login by phone number or email
 - Public realtor registration at `/register.html`
+- Optional realtor profile pictures during public registration, stored with the realtor record
 - Property marketplace at `/properties.html` with search, favorites, maps, and realtor contact links
 - Realtor property submissions with administrator approval at `/properties/manage`
 - Separate administrator sign-in at `/admin`

@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { MAX_REALTOR_RECORDS, validateRecordCapacity, importCsvRecords, writeRecords } = require('../server/googleSheets');
 const { records } = require('../server/data');
-const { resolveLoginUser, getReferrerRows, extractRealtorImage, askAiAssistant } = require('../server/routes');
+const { resolveLoginUser, getReferrerRows, extractRealtorImage, askAiAssistant, validateRealtorProfilePhoto } = require('../server/routes');
 
 const TEMP_CSV_PATH = path.join(__dirname, '..', 'tmp-realtors.csv');
 
@@ -200,6 +200,21 @@ test('profile photos are preserved as data URLs in persisted records', async () 
 
   assert.ok(saved);
   assert.equal(saved['PROFILE PHOTO'], photoData);
+});
+
+test('validates uploaded and URL profile photos', () => {
+  assert.doesNotThrow(() => validateRealtorProfilePhoto({
+    'PROFILE PHOTO': 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ'
+  }));
+  assert.doesNotThrow(() => validateRealtorProfilePhoto({
+    'PROFILE PHOTO': 'https://images.example.com/realtor.jpg'
+  }));
+  assert.throws(() => validateRealtorProfilePhoto({
+    'PROFILE PHOTO': 'javascript:alert(1)'
+  }), /PROFILE PHOTO/);
+  assert.throws(() => validateRealtorProfilePhoto({
+    'PROFILE PHOTO': 'https://images.example.com/realtor.txt'
+  }), /PROFILE PHOTO/);
 });
 
 test('local vision extraction sends images to Ollama and returns only realtor fields', async () => {

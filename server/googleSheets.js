@@ -9,6 +9,7 @@ function getLocalCsvPath() {
 
 const DEFAULT_HEADERS = [
   "REALTORS NAME",
+  "PROFILE PHOTO",
   "DATE OF REG",
   "REALTOR ID NO",
   "GENDER",

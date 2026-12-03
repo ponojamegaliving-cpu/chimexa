@@ -1083,6 +1083,28 @@ th {
   background: #faf6e9;
 }
 
+.registration-photo-preview {
+  min-height: 120px;
+  margin-top: 12px;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #b7c9ad;
+  border-radius: 14px;
+  background: #f8f3e4;
+}
+
+.registration-photo-preview:not(.hidden) {
+  display: flex;
+}
+
+.registration-photo-preview img {
+  width: 110px;
+  height: 110px;
+  border: 2px solid rgba(57, 111, 67, 0.22);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .registration-required-note,
 .registration-privacy-note {
   margin: 16px 0 0;

@@ -254,9 +254,41 @@ function isValidAdminCredentials(adminName, adminPassword) {
   return normalize(adminName) === normalize(ADMIN_NAME) && String(adminPassword || "") === ADMIN_PASSWORD;
 }
 
+function validateRealtorProfilePhoto(record) {
+  const photo = String(record["PROFILE PHOTO"] || "").trim();
+  if (!photo) return;
+
+  if (/^https?:\/\//i.test(photo)) {
+    try {
+      const parsed = new URL(photo);
+      if (!parsed.protocol || !/\.(png|jpe?g|gif|webp|bmp)(?:$|\?)/i.test(parsed.href)) {
+        throw new Error();
+      }
+      return;
+    } catch {
+      const error = new Error("PROFILE PHOTO must be an image URL or uploaded image.");
+      error.status = 400;
+      throw error;
+    }
+  }
+
+  const match = /^data:image\/(jpeg|png|gif|webp);base64,[A-Za-z0-9+/=]+$/i.exec(photo);
+  if (!match || photo.length > 7 * 1024 * 1024) {
+    const error = new Error("PROFILE PHOTO must be a JPEG, PNG, GIF, or WebP image smaller than 5 MB.");
+    error.status = 400;
+    throw error;
+  }
+}
+
 async function createRealtorRecord(input) {
   const record = { ...(input || {}) };
   const records = await readRecords();
+
+  try {
+    validateRealtorProfilePhoto(record);
+  } catch (error) {
+    return { status: error.status || 400, body: { error: error.message } };
+  }
 
   if (!record["REALTORS NAME"] || !record["REALTOR PHONE NO"]) {
     return { status: 400, body: { error: "REALTORS NAME and REALTOR PHONE NO are required" } };
@@ -583,7 +615,13 @@ router.put("/realtors/:id", async (req, res) => {
     return res.status(404).json({ error: "Realtor not found" });
   }
 
-  records[index] = { ...records[index], ...record };
+  const updatedRecord = { ...records[index], ...record };
+  try {
+    validateRealtorProfilePhoto(updatedRecord);
+  } catch (error) {
+    return res.status(error.status || 400).json({ error: error.message });
+  }
+  records[index] = updatedRecord;
   await writeRecords(records);
   return res.json({ record: records[index] });
 });
@@ -632,6 +670,7 @@ module.exports = {
   resolveLoginUser,
   getReferrerRows,
   generateNextRealtorId,
+  validateRealtorProfilePhoto,
   extractRealtorImage,
   askAiAssistant
 };

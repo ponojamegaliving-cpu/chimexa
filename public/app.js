@@ -40,6 +40,22 @@ function renderRows(rows) {
     ? ["REALTORS NAME", "REALTOR PHONE NO"]
     : Object.keys(rows[0]);
 
+  function renderDashboardCell(value, columnName) {
+    if (columnName === "PROFILE PHOTO" && value) {
+      const photo = String(value).replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[character]);
+      if (/^data:image\/(jpeg|png|gif|webp);base64,/i.test(photo) || /^https?:\/\/[^"'\s]+/i.test(photo)) {
+        return `<img src="${photo}" alt="Realtor profile photo" class="table-photo" />`;
+      }
+    }
+    return String(value ?? "");
+  }
+
   result.innerHTML = `
     <div class="table-wrap">
       <table>
@@ -54,7 +70,7 @@ function renderRows(rows) {
               (row) => `
                 <tr>
                   ${columns
-                    .map((col) => `<td>${row[col] ?? ""}</td>`)
+                    .map((col) => `<td>${renderDashboardCell(row[col], col)}</td>`)
                     .join("")}
                 </tr>
               `
