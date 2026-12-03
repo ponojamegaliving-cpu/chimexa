@@ -21,7 +21,7 @@ const officialProperties = [
     address: "Behind Odumegwu Ojukwu University, Igbariam",
     city: "Ukwulu",
     state: "Anambra",
-    imageUrls: ["https://crystalgardenestate.com/wp-content/uploads/2026/07/5938094214790974933.jpg"],
+    imageUrls: ["/assets/estate/crown-city-ukwulu.jpg"],
     agentName: "Crystal Garden Estate",
     agentPhone: "+2349165519821",
     agentEmail: "",
@@ -42,7 +42,7 @@ const officialProperties = [
     address: "Agboga-Igwuruta",
     city: "Port Harcourt",
     state: "Rivers",
-    imageUrls: ["https://crystalgardenestate.com/wp-content/uploads/2026/06/5857024864538005380.jpg"],
+    imageUrls: ["/assets/estate/hez-haven-homes.jpg"],
     agentName: "Crystal Garden Estate",
     agentPhone: "+2347077990332",
     agentEmail: "",
@@ -63,7 +63,7 @@ const officialProperties = [
     address: "Nneyi",
     city: "Umueri",
     state: "Anambra",
-    imageUrls: ["https://crystalgardenestate.com/wp-content/uploads/2026/06/5857024864538005379.jpg"],
+    imageUrls: ["/assets/estate/airport-villa-phase-2-extension.jpg"],
     agentName: "Crystal Garden Estate",
     agentPhone: "+2349069938837",
     agentEmail: "",
@@ -84,7 +84,7 @@ const officialProperties = [
     address: "Achalla Agu",
     city: "Nteje",
     state: "Anambra",
-    imageUrls: ["https://crystalgardenestate.com/wp-content/uploads/2026/05/5794284811206725268.jpg"],
+    imageUrls: ["/assets/estate/ana-eri-aku-extension.jpg"],
     agentName: "Crystal Garden Estate",
     agentPhone: "+2347077990332",
     agentEmail: "",
@@ -105,7 +105,7 @@ const officialProperties = [
     address: "Behind Enugu State Housing Corporation 2 (Satellites Estate), Onuogba Nike",
     city: "Enugu",
     state: "Enugu",
-    imageUrls: ["https://crystalgardenestate.com/wp-content/uploads/2025/10/ba8e1b74-c3ed-4d75-8be0-7ca574ef4d82.jpg"],
+    imageUrls: ["/assets/estate/odumba-luxury-city.jpg"],
     agentName: "Crystal Garden Estate",
     agentPhone: "+2347077990332",
     agentEmail: "",
@@ -127,7 +127,7 @@ const officialProperties = [
     address: "Ezi Agulu",
     city: "Aguleri",
     state: "Anambra",
-    imageUrls: ["https://crystalgardenestate.com/wp-content/uploads/2025/10/5791980870490065837-1.jpg"],
+    imageUrls: ["/assets/estate/smart-city.jpg"],
     agentName: "Crystal Garden Estate",
     agentPhone: "+2347077990332",
     agentEmail: "",
@@ -148,7 +148,7 @@ const officialProperties = [
     address: "Oshimili North L.G.A.",
     city: "Akwukwu Igbo",
     state: "Delta",
-    imageUrls: ["https://crystalgardenestate.com/wp-content/uploads/2025/10/b20bcd2a-ce2e-4a9d-aeec-93a317c652c7.jpg"],
+    imageUrls: ["/assets/estate/fruitful-city-extension.jpg"],
     agentName: "Crystal Garden Estate",
     agentPhone: "+2347077990332",
     agentEmail: "",
@@ -170,33 +170,54 @@ function cloneProperties(properties) {
 }
 
 async function readProperties() {
+  let data;
   try {
-    const data = await fs.readFile(getPropertiesPath(), "utf8");
-    const properties = JSON.parse(data);
-    if (!Array.isArray(properties)) {
-      throw new Error("Property data file must contain a JSON array.");
-    }
-    const officialIds = new Set(officialProperties.map((property) => property.id));
-    const submittedProperties = properties.filter((property) =>
-      property.isDemo !== true && !officialIds.has(property.id) && property.isOfficial !== true
-    );
-    return [...cloneProperties(officialProperties), ...submittedProperties];
+    data = await fs.readFile(getPropertiesPath(), "utf8");
   } catch (error) {
     if (error.code === "ENOENT") return cloneProperties(officialProperties);
     throw error;
   }
+
+  let properties;
+  try {
+    properties = JSON.parse(data);
+  } catch (error) {
+    console.error("Property data file contains invalid JSON. Falling back to official listings.", error);
+    return cloneProperties(officialProperties);
+  }
+
+  if (!Array.isArray(properties)) {
+    console.error("Property data file must contain a JSON array. Falling back to official listings.");
+    return cloneProperties(officialProperties);
+  }
+
+  const officialIds = new Set(officialProperties.map((property) => property.id));
+  const submittedProperties = properties.filter((property) =>
+    property.isDemo !== true && !officialIds.has(property.id) && property.isOfficial !== true
+  );
+  return [...cloneProperties(officialProperties), ...submittedProperties];
 }
 
 async function writeProperties(properties) {
   if (!Array.isArray(properties) || properties.length > MAX_PROPERTIES) {
     throw new Error(`Property records must be an array of at most ${MAX_PROPERTIES} items.`);
   }
+  const officialIds = new Set(officialProperties.map((property) => property.id));
+  const persistableProperties = properties.filter((property) =>
+    property.isDemo !== true && !officialIds.has(property.id) && property.isOfficial !== true
+  );
   const filePath = getPropertiesPath();
   const temporaryPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   try {
-    await fs.writeFile(temporaryPath, `${JSON.stringify(properties, null, 2)}\n`, "utf8");
-    await fs.rename(temporaryPath, filePath);
+    await fs.writeFile(temporaryPath, `${JSON.stringify(persistableProperties, null, 2)}\n`, "utf8");
+    try {
+      await fs.rename(temporaryPath, filePath);
+    } catch (error) {
+      if (!["EEXIST", "EPERM", "EACCES"].includes(error.code)) throw error;
+      await fs.copyFile(temporaryPath, filePath);
+      await fs.rm(temporaryPath, { force: true });
+    }
   } catch (error) {
     try {
       await fs.rm(temporaryPath, { force: true });

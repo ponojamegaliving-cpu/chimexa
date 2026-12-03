@@ -73,6 +73,12 @@ test("starts with verified official estate listings and returns only approved la
   assert.deepEqual(properties.map((property) => property.title), officialProperties.map((property) => property.title));
   assert.deepEqual(properties.map((property) => property.price), [3250000, 15000000, 3550000, 6550000, 6250000, 13500000, 3050000]);
   assert.ok(properties.every((property) => property.sourceUrl.startsWith("https://crystalgardenestate.com/property/")));
+  assert.ok(properties.every((property) => property.imageUrls.length > 0 && property.imageUrls.every((url) => url.startsWith("/assets/estate/"))));
+  for (const property of properties) {
+    for (const imageUrl of property.imageUrls) {
+      await fs.access(path.join(__dirname, "..", "public", imageUrl.slice(1)));
+    }
+  }
   assert.equal(properties.find((property) => property.title === "Smart City").areaDisplay, "50 × 100 ft");
   assert.equal(filterProperties([
     ...properties,
@@ -96,6 +102,29 @@ test("replaces fictional seed data while preserving submitted realtor listings",
   assert.equal(properties.length, officialProperties.length + 1);
   assert.ok(!properties.some((property) => property.id === "demo-land-lekki"));
   assert.ok(properties.some((property) => property.id === realtorListing.id));
+  await fs.rm(propertiesPath, { force: true });
+});
+
+test("falls back safely when property data is invalid", async () => {
+  await fs.writeFile(propertiesPath, "{ invalid json", "utf8");
+  const properties = await readProperties();
+  assert.deepEqual(properties.map((property) => property.id), officialProperties.map((property) => property.id));
+  await fs.writeFile(propertiesPath, JSON.stringify({ properties: [] }), "utf8");
+  const propertiesFromObject = await readProperties();
+  assert.deepEqual(propertiesFromObject.map((property) => property.id), officialProperties.map((property) => property.id));
+  await fs.rm(propertiesPath, { force: true });
+});
+
+test("does not persist seeded official listings in the property data file", async () => {
+  await fs.rm(propertiesPath, { force: true });
+  await updateProperties((properties) => {
+    properties.push({ ...sampleProperty(), id: "submitted-land", status: "pending", isDemo: false });
+    return properties;
+  });
+  const saved = JSON.parse(await fs.readFile(propertiesPath, "utf8"));
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].id, "submitted-land");
+  assert.ok(saved.every((property) => !property.isOfficial));
   await fs.rm(propertiesPath, { force: true });
 });
 

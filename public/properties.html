@@ -12,31 +12,40 @@
   <body>
     <header class="market-header">
       <a class="market-brand" href="/properties.html" aria-label="Crystal Garden Estate land for sale">
-        <img class="market-logo" src="https://crystalgardenestate.com/wp-content/uploads/2024/09/cge-removebg-preview-154x43.png" alt="Crystal Garden Estate" />
+        <img class="market-logo" src="/assets/estate/brand-logo.png" alt="Crystal Garden Estate" />
         <span class="market-brand-tagline">Low Cost, Bigger Value</span>
       </a>
-      <button class="market-menu-toggle" id="marketMenuToggle" type="button" aria-label="Open navigation menu" aria-controls="marketNav" aria-expanded="false">
+      <button class="market-menu-toggle" id="marketMenuToggle" type="button" aria-label="Main Menu" aria-controls="marketNav" aria-expanded="false">
         <span></span><span></span><span></span>
       </button>
-      <nav class="market-nav" id="marketNav" aria-label="Main navigation" hidden>
-        <a href="/properties.html">Home</a>
-        <a href="#listings">Explore Our Properties</a>
-        <a href="#submit-listing">List Land</a>
-        <a href="https://crystalgardenestate.com/company-profile/" target="_blank" rel="noopener noreferrer">About Us</a>
-        <a href="https://crystalgardenestate.com/company-profile/" target="_blank" rel="noopener noreferrer">Company Profile</a>
-        <a href="https://crystalgardenestate.com/board-of-directors/" target="_blank" rel="noopener noreferrer">Board Of Directors</a>
-        <a href="https://crystalgardenestate.com/faq/" target="_blank" rel="noopener noreferrer">FAQ</a>
-        <a href="https://crystalgardenestate.com/our-estates/" target="_blank" rel="noopener noreferrer">Our Estates</a>
-        <a href="https://buyer.crystalgardenestate.com/authentication/login/1563" target="_blank" rel="noopener noreferrer">Buyer Login</a>
-        <a href="/">Realtor Portal</a>
-        <a href="https://crystalgardenestate.com/blog/" target="_blank" rel="noopener noreferrer">Blog</a>
-        <a href="https://crystalgardenestate.com/gallery/" target="_blank" rel="noopener noreferrer">Gallery</a>
-        <a href="https://crystalgardenestate.com/contact-us/" target="_blank" rel="noopener noreferrer">Contact Us</a>
+      <nav class="market-nav" id="marketNav" aria-label="Site Navigation: Main Menu" hidden>
+        <ul class="market-nav-list">
+          <li><a href="#home">Home</a></li>
+          <li class="market-nav-parent">
+            <div class="market-nav-parent-row">
+              <a href="#about">About Us</a>
+              <button class="market-submenu-toggle" type="button" aria-label="About Us menu" aria-controls="aboutSubnav" aria-expanded="false"><span aria-hidden="true"></span></button>
+            </div>
+            <ul class="market-subnav" id="aboutSubnav" hidden>
+              <li><a href="#company-profile">Company Profile</a></li>
+              <li><a href="#leadership">Board Of Directors</a></li>
+              <li><a href="#faq">FAQ</a></li>
+            </ul>
+          </li>
+          <li><a href="#estate-directory">Our Estates</a></li>
+          <li><a href="#listings">Explore Properties</a></li>
+          <li><a href="#buyer-login">Buyer Login</a></li>
+          <li class="market-nav-realtor"><a href="/">Realtor Portal</a></li>
+          <li><a href="#stories">Blog</a></li>
+          <li><a href="#gallery">Gallery</a></li>
+          <li><a href="#contact">Contact Us</a></li>
+          <li class="market-nav-submit"><a href="#submit-listing">List Land</a></li>
+        </ul>
       </nav>
     </header>
 
     <main>
-      <section class="market-hero">
+      <section class="market-hero" id="home">
         <div class="market-hero-content">
           <span class="market-eyebrow">Affordable land across Nigeria</span>
           <h1>Find your perfect <span>property.</span></h1>
@@ -110,17 +119,251 @@
           <button class="search-button form-submit" type="submit">Submit for review</button>
         </form>
       </section>
+
+      <section class="information-section" id="about">
+        <div class="information-heading">
+          <span class="market-eyebrow">About Crystal Garden Estate</span>
+          <h2>Land, communities, and opportunity.</h2>
+          <p>Crystal Garden Estate Limited is a Nigerian land and estate development company with roots in Onitsha and projects across the South East and other regions.</p>
+        </div>
+        <div class="information-grid">
+          <article class="information-card">
+            <h3>What we do</h3>
+            <p>The company describes its work as estate development, land sales and land banking, with residential and commercial land opportunities. Its stated focus is affordable plots, clear documentation, planned neighbourhoods, and accessible ownership.</p>
+          </article>
+          <article class="information-card">
+            <h3>Our vision</h3>
+            <p>To grow into a leading African real estate brand and create secure, modern, sustainable communities for families and investors.</p>
+          </article>
+          <article class="information-card">
+            <h3>Our mission</h3>
+            <p>To make well-located land more accessible through transparent processes, customer service, and estate development that supports community growth.</p>
+          </article>
+        </div>
+        <div class="values-panel">
+          <h3>Our stated values</h3>
+          <ul class="values-list">
+            <li><strong>Integrity and transparency</strong><span>Honest communication and clear dealings.</span></li>
+            <li><strong>Customer-centred service</strong><span>Support buyers through the property process.</span></li>
+            <li><strong>Innovation and growth</strong><span>Use modern approaches to real estate.</span></li>
+            <li><strong>Sustainability and community</strong><span>Encourage planned, secure neighbourhoods.</span></li>
+            <li><strong>Wealth creation and empowerment</strong><span>Build opportunities through land ownership.</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="information-section information-section-soft" id="company-profile">
+        <div class="information-heading">
+          <span class="market-eyebrow">Company profile</span>
+          <h2>A growing footprint across Nigeria</h2>
+          <p>Company-reported milestones and locations, summarized from its published profile.</p>
+        </div>
+        <div class="impact-grid">
+          <article><strong>15,000+</strong><span>realtors empowered, as reported by the company</span></article>
+          <article><strong>5,000+</strong><span>millionaires created, as reported by the company</span></article>
+          <article><strong>10,000+</strong><span>families served, as reported by the company</span></article>
+        </div>
+        <div class="information-columns">
+          <article>
+            <h3>Completed and sold-out projects</h3>
+            <ul>
+              <li>Royalty Court, Aguleri (2020) — reported sold out and allocated.</li>
+              <li>Aku Na Esi Obi Ike Homes, Umueri, Phases 1 and 2 — reported sold out and allocated.</li>
+              <li>Aku Amaka Villa, Nando, Phases 1 and 2 (2021) — reported sold out.</li>
+              <li>Odumba Luxury City, Phase 1, Onuogba, Emene, Enugu.</li>
+            </ul>
+          </article>
+          <article>
+            <h3>Locations named in the company profile</h3>
+            <p><strong>Anambra:</strong> Awka, Aguleri, Umueri, Nando, Nteje, Umunya, and Nkwele.</p>
+            <p><strong>Delta:</strong> Ibusa, Okpanam, Ogwashi, Ubulu Okiti, Atuma Iga, and Oko (Asaba axis).</p>
+            <p><strong>Ebonyi:</strong> Abakaliki.</p>
+            <p><strong>Enugu:</strong> Onuogba and Nkwubor-Nike, including areas near Caritas University.</p>
+            <p>The company also reports projects in Port Harcourt, Rivers State. Estate availability can change; see the current directory below.</p>
+          </article>
+        </div>
+        <div class="information-columns">
+          <article>
+            <h3>Land title and documentation</h3>
+            <p>The company says its usual documentation includes a Deed of Conveyance and a registered survey plan. It reports that C of O processing is in progress for some properties and that ownership documents are processed after payment completion. Confirm the exact title, timing, fees, survey, and land ownership independently for each plot before paying.</p>
+          </article>
+          <article>
+            <h3>Estate planning and amenities</h3>
+            <p>Across its materials, the company describes features that vary by estate, including road networks, drainage, green spaces, perimeter fencing, gates, security, backup power, water provisions, recreation, shopping, and medical facilities. Check each specific estate listing for the features actually stated there.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="information-section" id="estate-directory">
+        <div class="information-heading">
+          <span class="market-eyebrow">Our estates</span>
+          <h2>Crystal Garden land directory</h2>
+          <p>The official listings page showed 21 land opportunities when reviewed. Prices and availability may change; the figures below are a dated website snapshot, not a live feed.</p>
+        </div>
+        <div class="estate-directory-grid">
+          <article class="estate-directory-card"><h3>Crown City Ukwulu</h3><p>Ukwulu, behind Odumegwu Ojukwu University, Igbariam, Anambra</p><strong>₦3,250,000</strong><span>464 m² · Survey plan and Deed of Conveyance listed</span></article>
+          <article class="estate-directory-card"><h3>Prolific Court</h3><p>Atali New Layout, Port Harcourt, Rivers</p><strong>₦15,200,000</strong><span>Road corridor, instant allocation, security and fencing described</span></article>
+          <article class="estate-directory-card"><h3>Hez Haven Homes</h3><p>Agboga-Igwuruta, Port Harcourt, Rivers</p><strong>₦15,000,000</strong><span>Strategic location and road access described</span></article>
+          <article class="estate-directory-card"><h3>Airport Villa Phase 2 Extension</h3><p>Nneyi Umueri, Anambra</p><strong>₦3,550,000</strong><span>Near UNIZIK, Anambra Airport, Oriental Petroleum, and Onitsha Main Market</span></article>
+          <article class="estate-directory-card"><h3>Paradise Heights Phase 3 Extension</h3><p>Ibusa, Asaba, Delta</p><strong>₦9,000,000</strong><span>Near Admiralty University; road access and security described</span></article>
+          <article class="estate-directory-card"><h3>Ana-Eri Aku Extension</h3><p>Achalla Agu, Nteje, Anambra</p><strong>₦6,550,000</strong><span>Dry land, instant allocation, fencing, survey plan and deed described</span></article>
+          <article class="estate-directory-card"><h3>Chinemeze Royal City</h3><p>Ukwulu, behind Odumegwu Ojukwu University, Igbariam</p><strong>₦13,500,000</strong><span>Instant allocation, road network, power, security and fencing described</span></article>
+          <article class="estate-directory-card"><h3>Eagle Villa Phase 4</h3><p>Okpeze, Orumba North, New Awka, Anambra</p><strong>₦6,250,000</strong><span>Registered survey, Deed of Conveyance, roads, green areas, and security described</span></article>
+          <article class="estate-directory-card"><h3>Paradise Heights Phase 2 Extension</h3><p>Ibusa, Asaba, Delta</p><strong>₦7,100,000</strong><span>Dry table land, planned plots, fencing, and estate gate described</span></article>
+          <article class="estate-directory-card"><h3>Fortune Estate</h3><p>Nkwubor Nike, Enugu</p><strong>₦18,250,000</strong><span>50 × 100 ft plot; dry table land, road access, and gated perimeter described</span></article>
+          <article class="estate-directory-card"><h3>Crystal Garden Plus City Extension</h3><p>Atuma Iga, Delta</p><strong>₦6,050,000</strong><span>50 × 100 ft plot; roads, fencing, drainage, and planned utilities described</span></article>
+          <article class="estate-directory-card"><h3>Zenith City</h3><p>Nando, Anambra</p><strong>₦4,100,000</strong><span>50 × 100 ft; dry table land and registered survey described</span></article>
+          <article class="estate-directory-card"><h3>Airport Villa Phase 3</h3><p>Mgbede, Umueri, Anambra</p><strong>₦6,400,000</strong><span>50 × 100 ft; dry table land and Deed of Conveyance described</span></article>
+          <article class="estate-directory-card"><h3>Luxury Villa AI</h3><p>Oshiegbe, Abakaliki, Ebonyi</p><strong>₦4,000,000</strong><span>Near Ebonyi State Airport, Abakaliki town, schools, and health centre</span></article>
+          <article class="estate-directory-card"><h3>Airport Villa Phase 2</h3><p>Nneyi, Umueri, Anambra</p><strong>₦6,500,000</strong><span>Near Anambra Airport, UNIZIK, Oriental Petroleum, and Onitsha Main Market</span></article>
+          <article class="estate-directory-card"><h3>Odumba Luxury City</h3><p>Onuogba Nike, Enugu East, Enugu</p><strong>₦6,250,000</strong><span>Deed, registered survey, and Global C of O stated in listing</span></article>
+          <article class="estate-directory-card"><h3>Smart City</h3><p>Ezi Agulu, Aguleri, Anambra</p><strong>₦13,500,000</strong><span>50 × 100 ft; dry table land, deed and registered survey described</span></article>
+          <article class="estate-directory-card"><h3>Golden Gate Phase 2</h3><p>Asaba area, Delta</p><strong>₦6,250,000</strong><span>Near Delta State Polytechnic, Delta Steel Company, and Asaba Airport</span></article>
+          <article class="estate-directory-card"><h3>Fruitful City Extension</h3><p>Akwukwu Igbo, Oshimili North, Delta</p><strong>₦3,050,000</strong><span>Instant allocation, roads, green spaces, security, and fencing described</span></article>
+          <article class="estate-directory-card"><h3>Crystal Garden Plus City</h3><p>Atuma Iga, Delta</p><strong>₦6,500,000</strong><span>Land opportunity listed in the estate directory</span></article>
+          <article class="estate-directory-card"><h3>Prime City Phase 2</h3><p>Oko, Asaba axis, Delta</p><strong>₦7,000,000</strong><span>Near the Second Niger Bridge and Oko Market</span></article>
+        </div>
+        <p class="information-disclaimer">Prices above reflect a website snapshot and are not a quote. Contact Crystal Garden Estate to confirm current price, plot size, availability, payment terms, title, and inspection arrangements. Do not rely on a directory entry as proof of ownership.</p>
+      </section>
+
+      <section class="information-section information-section-soft" id="leadership">
+        <div class="information-heading">
+          <span class="market-eyebrow">People</span>
+          <h2>Leadership and management</h2>
+          <p>Leadership names and roles are summarized from the company’s published team pages.</p>
+        </div>
+        <div class="information-grid">
+          <article class="information-card">
+            <h3>Dr. Paulinus Onyekachi</h3>
+            <p>Chairman, Board of Directors. The company profile describes his work in leadership, management, coaching, and organizational development.</p>
+          </article>
+          <article class="information-card">
+            <h3>Amb. Dr. Simeon Kelvin Chukwu</h3>
+            <p>Chief Executive Officer. The published biography describes experience in entrepreneurship, business strategy, leadership, and personal development.</p>
+          </article>
+          <article class="information-card">
+            <h3>Management team</h3>
+            <ul>
+              <li>Eneh Silas — Head of Operations.</li>
+              <li>Amaka Abugu — Crystal Garden Plus Manager.</li>
+              <li>Ani Ikechukwu Daniel — Chief Financial Officer.</li>
+            </ul>
+          </article>
+        </div>
+        <div class="information-card partner-card">
+          <h3>Brand ambassadors</h3>
+          <p>The company profile names broadcaster Ifeanyi Orakwe, also known as Huge Man, and radio personality Akwaugo as brand ambassadors/influencers.</p>
+        </div>
+      </section>
+
+      <section class="information-section" id="faq">
+        <div class="information-heading">
+          <span class="market-eyebrow">Buyer information</span>
+          <h2>Frequently asked questions</h2>
+          <p>Answers summarize information published by Crystal Garden Estate. Confirm current terms for the specific estate before making a decision.</p>
+        </div>
+        <div class="faq-list">
+          <details><summary>What payment options are available?</summary><p>The company says buyers may pay outright or use an installment plan. Confirm the current plan, dates, and total amount with the sales team.</p></details>
+          <details><summary>Is there a bonus for outright payment?</summary><p>The FAQ page advertises a bag of Mega Living Rice for outright payment. Confirm that this offer is still available before purchase.</p></details>
+          <details><summary>What security measures are described?</summary><p>Company materials mention gated entrances, perimeter fencing, surveillance cameras, and security patrols; estate features vary by project.</p></details>
+          <details><summary>What documents should I expect?</summary><p>The company describes Deed of Conveyance and registered survey plans as its usual documents. Ask for the exact plot-specific title and have it independently reviewed.</p></details>
+          <details><summary>Can I inspect land before buying?</summary><p>Yes. The company says prospective buyers can arrange a site visit to inspect the location and available plots. Arrange an inspection before paying.</p></details>
+          <details><summary>Are there extra charges?</summary><p>The published FAQ says there are no additional charges. Confirm all current fees, taxes, documentation costs, and payment terms in writing for the selected plot.</p></details>
+          <details><summary>What amenities may be included?</summary><p>Company materials mention roads, water, electricity, recreation, and security, while individual estates may describe additional features. Verify which facilities are delivered, planned, or available on the plot you choose.</p></details>
+          <details><summary>What types of property are listed here?</summary><p>This app is intentionally limited to land for sale, including residential and commercial plots. It does not offer houses, apartments, rentals, or shortlets.</p></details>
+          <details><summary>Does the company help with documentation?</summary><p>The company says it assists customers with documentation and legal processes. Obtain and independently verify the documents for your specific plot.</p></details>
+        </div>
+      </section>
+
+      <section class="information-section information-section-soft" id="buyer-login">
+        <div class="information-heading">
+          <span class="market-eyebrow">Buyer services</span>
+          <h2>Buyer information and support</h2>
+          <p>Payment and ownership information from the estate’s published materials is available here in the app; no external buyer-login site is required to read it.</p>
+        </div>
+        <div class="information-columns">
+          <article>
+            <h3>Buying process</h3>
+            <p>Contact the sales team to check availability, confirm the plot and price, ask about outright or installment terms, and arrange a site inspection. Request the exact survey and title documents for independent review before payment.</p>
+          </article>
+          <article>
+            <h3>Payment safety</h3>
+            <p>This app does not collect land payments and does not display bank account numbers. Confirm payment instructions directly with Crystal Garden Estate using its published phone contacts, and ensure the beneficiary name matches the company before transferring funds.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="information-section" id="stories">
+        <div class="information-heading">
+          <span class="market-eyebrow">From the company blog</span>
+          <h2>Land ownership and long-term planning</h2>
+          <p>The company’s published investor story discusses saving, research, and buying land in a developing area as one possible long-term wealth-building decision. Returns are not guaranteed; research the location, title, costs, risks, and your own financial circumstances before investing.</p>
+        </div>
+        <div class="story-callout">
+          <strong>Invest with care.</strong>
+          <span>Verify ownership and documentation independently, visit the site, and use written agreements. Past development or appreciation is not a promise of future returns.</span>
+        </div>
+      </section>
+
+      <section class="information-section information-section-soft" id="gallery">
+        <div class="information-heading">
+          <span class="market-eyebrow">Company gallery</span>
+          <h2>People, projects, and milestones</h2>
+          <p>A selection of images from Crystal Garden Estate’s published gallery, including its anniversary, football tournament, company trip, and Odumba Luxury City ground-breaking event.</p>
+        </div>
+        <div class="company-gallery">
+          <figure><img src="/assets/estate/gallery-anniversary.jpg" alt="Crystal Garden Estate anniversary gallery" loading="lazy" /><figcaption>Company anniversary</figcaption></figure>
+          <figure><img src="/assets/estate/gallery-company-event-1.jpg" alt="Crystal Garden Estate event gallery" loading="lazy" /><figcaption>Company events</figcaption></figure>
+          <figure><img src="/assets/estate/gallery-company-event-2.jpg" alt="Crystal Garden Estate event gallery" loading="lazy" /><figcaption>Company events</figcaption></figure>
+          <figure><img src="/assets/estate/gallery-company-event-3.jpg" alt="Crystal Garden Estate event gallery" loading="lazy" /><figcaption>Company events</figcaption></figure>
+          <figure><img src="/assets/estate/gallery-football-tournament.jpg" alt="Crystal Garden Estate Onitsha football tournament" loading="lazy" /><figcaption>Onitsha football tournament</figcaption></figure>
+          <figure><img src="/assets/estate/gallery-company-trip.jpg" alt="Crystal Garden Estate company trip" loading="lazy" /><figcaption>Company trip</figcaption></figure>
+          <figure><img src="/assets/estate/gallery-odumba-groundbreaking.jpg" alt="Odumba Luxury City ground-breaking gallery" loading="lazy" /><figcaption>Project milestones</figcaption></figure>
+          <figure><img src="/assets/estate/gallery-company-milestone.jpg" alt="Crystal Garden Estate anniversary gallery" loading="lazy" /><figcaption>Company gallery</figcaption></figure>
+        </div>
+      </section>
+
+      <section class="information-section contact-section" id="contact">
+        <div class="information-heading">
+          <span class="market-eyebrow">Contact Crystal Garden Estate</span>
+          <h2>Speak with the team</h2>
+          <p>Call to confirm land availability, arrange an inspection, and verify current transaction details.</p>
+        </div>
+        <div class="contact-details-grid">
+          <article>
+            <h3>Phone</h3>
+            <p><a href="tel:+2347077990332">+234 707 799 0332</a></p>
+            <p><a href="tel:+2348161142356">+234 816 114 2356</a></p>
+            <p><a href="tel:+2349069938837">+234 906 993 8837</a></p>
+            <p><a href="mailto:crystalgardenestate1@gmail.com">crystalgardenestate1@gmail.com</a></p>
+          </article>
+          <article>
+            <h3>Offices</h3>
+            <p>65 New Market Road, Onitsha, Anambra State (Konga Plaza).</p>
+            <p>Nicole Plaza, 2nd floor, #272 Nnebisi Road, Asaba, Delta State.</p>
+            <p>New Haven Plaza, New Haven Junction, by Abakaliki Express Road, Enugu State.</p>
+            <p>No. 99 Igwuruta Road, Rumuchiorlu, Eneka Flyover, Port Harcourt, Rivers State.</p>
+          </article>
+          <article>
+            <h3>Social channels</h3>
+            <p>Facebook: Crystal Garden Estate</p>
+            <p>X: @Crystalgarden_</p>
+            <p>YouTube: @crystalgardenestate</p>
+            <p>Instagram: @crystalgardenestate_</p>
+          </article>
+        </div>
+      </section>
     </main>
 
     <footer class="market-footer">
       <a href="/properties.html" class="market-brand market-brand-footer">
-        <img class="market-logo" src="https://crystalgardenestate.com/wp-content/uploads/2024/09/cge-removebg-preview-154x43.png" alt="Crystal Garden Estate" />
+        <img class="market-logo" src="/assets/estate/brand-logo.png" alt="Crystal Garden Estate" />
         <span class="market-brand-tagline">Low Cost, Bigger Value</span>
       </a>
       <div class="market-footer-contact">
         <a href="tel:+2347077990332">+234 707 799 0332</a>
         <a href="mailto:crystalgardenestate1@gmail.com">crystalgardenestate1@gmail.com</a>
-        <a href="https://crystalgardenestate.com/contact-us/" target="_blank" rel="noopener noreferrer">Contact Crystal Garden Estate</a>
+        <a href="#contact">Contact Crystal Garden Estate</a>
       </div>
     </footer>
 

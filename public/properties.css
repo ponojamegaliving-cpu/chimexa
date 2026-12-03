@@ -8,6 +8,10 @@
   --market-border: #e2e7e1;
   --market-accent: #f1a329;
   --market-white: #fff;
+  --input-surface: #17231c;
+  --input-border: #3d5546;
+  --input-text: #f1f6f2;
+  --input-muted: #a8b8ac;
   font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
 }
 
@@ -110,40 +114,92 @@ a {
 .market-nav {
   position: absolute;
   z-index: 5;
-  top: calc(100% - 3px);
-  right: max(5.5vw, 24px);
-  display: grid;
-  min-width: 245px;
+  top: 100%;
+  right: 0;
+  left: 0;
   max-height: min(75vh, 640px);
   overflow-y: auto;
-  border: 1px solid rgba(7, 85, 43, .14);
-  border-radius: 8px;
+  border-top: 1px solid var(--market-border);
   background: #fff;
-  padding: 8px;
-  box-shadow: 0 16px 38px rgba(18, 47, 30, .2);
+  box-shadow: 0 14px 28px rgba(18, 47, 30, .16);
   color: var(--market-ink);
   font-size: 14px;
   font-weight: 500;
 }
 
-.market-nav a {
+.market-nav-list,
+.market-subnav {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.market-nav-list > li {
+  border-bottom: 1px solid #edf0ec;
+}
+
+.market-nav-list > li:last-child {
+  border-bottom: 0;
+}
+
+.market-nav-list a {
   display: block;
-  border-radius: 5px;
-  padding: 11px 13px;
+  padding: 11px max(5.5vw, 24px);
   text-decoration: none;
 }
 
-.market-nav a:hover,
-.market-nav a:focus-visible {
+.market-nav-list a:hover,
+.market-nav-list a:focus-visible {
   background: #eef5ef;
   color: var(--market-deep);
 }
 
-.market-nav a[href="/"] {
+.market-nav-parent-row {
+  display: flex;
+  align-items: center;
+}
+
+.market-nav-parent-row > a {
+  flex: 1;
+}
+
+.market-submenu-toggle {
+  display: grid;
+  width: 44px;
+  height: 42px;
+  flex: 0 0 44px;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--market-deep);
+  cursor: pointer;
+}
+
+.market-submenu-toggle span {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg) translate(-2px, -2px);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transition: transform .15s ease;
+}
+
+.market-submenu-toggle[aria-expanded="true"] span {
+  transform: rotate(225deg) translate(-2px, -2px);
+}
+
+.market-subnav {
   border-top: 1px solid var(--market-border);
-  border-radius: 0;
-  margin-top: 3px;
-  padding-top: 14px;
+  background: #f7f9f6;
+}
+
+.market-subnav a {
+  padding-left: max(calc(5.5vw + 17px), 41px);
+  color: var(--market-muted);
+}
+
+.market-nav-realtor a,
+.market-nav-submit a {
   color: var(--market-green);
   font-weight: 800;
 }
@@ -155,9 +211,9 @@ a {
   align-content: center;
   justify-items: center;
   gap: 5px;
-  border: 1px solid rgba(255, 255, 255, .6);
-  border-radius: 5px;
-  background: transparent;
+  border: 1px solid rgba(255, 255, 255, .7);
+  border-radius: 3px;
+  background: #fff;
   cursor: pointer;
 }
 
@@ -166,12 +222,25 @@ a {
   width: 20px;
   height: 2px;
   border-radius: 2px;
-  background: #fff;
+  background: var(--market-green);
+  transition: transform .15s ease, opacity .15s ease;
 }
 
 .market-menu-toggle:hover,
 .market-menu-toggle:focus-visible {
-  background: rgba(255, 255, 255, .12);
+  background: #f1f6f1;
+}
+
+.market-menu-toggle[aria-expanded="true"] span:first-child {
+  transform: translateY(7px) rotate(45deg);
+}
+
+.market-menu-toggle[aria-expanded="true"] span:nth-child(2) {
+  opacity: 0;
+}
+
+.market-menu-toggle[aria-expanded="true"] span:last-child {
+  transform: translateY(-7px) rotate(-45deg);
 }
 
 .market-nav[hidden] {
@@ -256,7 +325,7 @@ a {
   min-height: 420px;
   background:
     linear-gradient(90deg, var(--market-cream) 0%, rgba(246, 244, 236, .2) 24%, rgba(0, 0, 0, .03) 100%),
-  url("https://crystalgardenestate.com/wp-content/uploads/2026/07/5938094214790974933.jpg") center/cover no-repeat;
+  url("/assets/estate/crown-city-ukwulu.jpg") center/cover no-repeat;
 }
 
 .hero-note {
@@ -373,13 +442,20 @@ a {
 .admin-credential input {
   width: 100%;
   min-height: 43px;
-  border: 1px solid #dce2dc;
+  border: 1px solid var(--input-border);
   border-radius: 7px;
   outline: none;
-  background: #fff;
+  background: var(--input-surface);
   padding: 0 11px;
-  color: var(--market-ink);
+  color: var(--input-text);
+  color-scheme: dark;
   font-size: 13px;
+}
+
+.search-field select option,
+.form-grid select option {
+  background: var(--input-surface);
+  color: var(--input-text);
 }
 
 .search-field input:focus,
@@ -389,14 +465,32 @@ a {
 .form-grid select:focus,
 .form-grid textarea:focus,
 .admin-credential input:focus {
-  border-color: var(--market-green);
-  box-shadow: 0 0 0 3px rgba(23, 107, 86, .1);
+  border-color: var(--market-accent);
+  box-shadow: 0 0 0 3px rgba(241, 163, 41, .18);
 }
 
 .search-field input::placeholder,
 .form-grid input::placeholder,
 .form-grid textarea::placeholder {
-  color: #89948d;
+  color: var(--input-muted);
+  opacity: 1;
+}
+
+.search-field input:disabled,
+.search-field select:disabled,
+.form-grid input:disabled,
+.form-grid select:disabled,
+.form-grid textarea:disabled,
+.admin-credential input:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+.search-field input:-webkit-autofill,
+.form-grid input:-webkit-autofill,
+.admin-credential input:-webkit-autofill {
+  -webkit-text-fill-color: var(--input-text);
+  box-shadow: 0 0 0 1000px var(--input-surface) inset;
 }
 
 .search-panel .search-button {
@@ -631,6 +725,309 @@ a {
   padding: 75px max(8vw, 24px) 86px;
   background: #f4f6f1;
   scroll-margin-top: 20px;
+}
+
+.information-section {
+  padding: 76px max(8vw, 24px);
+  scroll-margin-top: 20px;
+}
+
+.information-section-soft {
+  background: #f4f6f1;
+}
+
+.information-heading {
+  max-width: 760px;
+  margin: 0 auto 32px;
+  text-align: center;
+}
+
+.information-heading h2 {
+  margin: 12px 0;
+  color: var(--market-deep);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(29px, 4vw, 43px);
+  font-weight: 500;
+  letter-spacing: -.035em;
+  line-height: 1.15;
+}
+
+.information-heading p,
+.information-card p,
+.information-columns p,
+.information-columns li,
+.estate-directory-card p,
+.estate-directory-card span,
+.information-disclaimer,
+.faq-list details p,
+.story-callout span,
+.contact-details-grid p {
+  color: var(--market-muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.information-grid,
+.impact-grid,
+.estate-directory-grid,
+.contact-details-grid {
+  display: grid;
+  max-width: 1240px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 auto;
+}
+
+.information-card,
+.contact-details-grid article {
+  border: 1px solid var(--market-border);
+  border-radius: 12px;
+  background: #fff;
+  padding: 23px;
+}
+
+.information-card h3,
+.information-columns h3,
+.contact-details-grid h3 {
+  margin: 0 0 10px;
+  color: var(--market-deep);
+  font-size: 17px;
+}
+
+.information-card p,
+.information-columns p {
+  margin: 0 0 10px;
+}
+
+.information-card p:last-child,
+.information-columns p:last-child {
+  margin-bottom: 0;
+}
+
+.information-card ul,
+.information-columns ul {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--market-muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.values-panel {
+  max-width: 1240px;
+  margin: 20px auto 0;
+  border-radius: 12px;
+  background: #eef4ed;
+  padding: 24px;
+}
+
+.values-panel h3 {
+  margin: 0 0 17px;
+  color: var(--market-deep);
+}
+
+.values-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.values-list li {
+  display: grid;
+  gap: 5px;
+  color: var(--market-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.values-list strong {
+  color: var(--market-ink);
+}
+
+.impact-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 26px;
+}
+
+.impact-grid article {
+  display: grid;
+  gap: 7px;
+  border-radius: 11px;
+  background: var(--market-deep);
+  padding: 23px;
+  color: #fff;
+  text-align: center;
+}
+
+.impact-grid strong {
+  color: #ffd27b;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 31px;
+}
+
+.impact-grid span {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.information-columns {
+  display: grid;
+  max-width: 1240px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 18px auto 0;
+}
+
+.information-columns > article {
+  border: 1px solid var(--market-border);
+  border-radius: 12px;
+  background: #fff;
+  padding: 23px;
+}
+
+.estate-directory-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.estate-directory-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--market-border);
+  border-radius: 11px;
+  background: #fff;
+  padding: 19px;
+}
+
+.estate-directory-card h3 {
+  margin: 0;
+  color: var(--market-deep);
+  font-size: 16px;
+}
+
+.estate-directory-card p {
+  flex: 1;
+  margin: 8px 0 10px;
+  font-size: 12px;
+}
+
+.estate-directory-card strong {
+  color: var(--market-green);
+  font-size: 17px;
+}
+
+.estate-directory-card span {
+  margin-top: 7px;
+  font-size: 11px;
+}
+
+.information-disclaimer {
+  max-width: 1240px;
+  margin: 22px auto 0;
+  border-left: 3px solid var(--market-accent);
+  padding-left: 14px;
+  font-size: 12px;
+}
+
+.partner-card {
+  max-width: 1240px;
+  margin: 18px auto 0;
+}
+
+.faq-list {
+  display: grid;
+  max-width: 900px;
+  gap: 10px;
+  margin: 0 auto;
+}
+
+.faq-list details {
+  border: 1px solid var(--market-border);
+  border-radius: 9px;
+  background: #fff;
+  padding: 16px 19px;
+}
+
+.faq-list summary {
+  color: var(--market-deep);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.faq-list details p {
+  margin: 11px 0 0;
+  font-size: 13px;
+}
+
+.story-callout {
+  display: grid;
+  max-width: 900px;
+  gap: 8px;
+  margin: 0 auto;
+  border-left: 4px solid var(--market-accent);
+  border-radius: 0 10px 10px 0;
+  background: #f5f6f1;
+  padding: 21px 24px;
+}
+
+.story-callout strong {
+  color: var(--market-deep);
+  font-size: 16px;
+}
+
+.company-gallery {
+  display: grid;
+  max-width: 1240px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0 auto;
+}
+
+.company-gallery figure {
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid var(--market-border);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.company-gallery img {
+  display: block;
+  width: 100%;
+  height: 190px;
+  background: #e9eee8;
+  object-fit: cover;
+}
+
+.company-gallery figcaption {
+  padding: 11px 13px;
+  color: var(--market-deep);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.contact-section {
+  background: #eef4ed;
+}
+
+.contact-details-grid article {
+  border-color: rgba(7, 85, 43, .14);
+}
+
+.contact-details-grid p {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.contact-details-grid a {
+  color: var(--market-green);
+  font-weight: 700;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 .submit-intro {
@@ -1064,6 +1461,20 @@ a {
   .submit-section {
     grid-template-columns: minmax(180px, .7fr) minmax(360px, 1.3fr);
   }
+
+  .estate-directory-grid,
+  .information-grid,
+  .contact-details-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .values-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .company-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 680px) {
@@ -1081,10 +1492,16 @@ a {
   }
 
   .market-nav {
-    top: calc(100% - 1px);
-    right: 16px;
-    width: min(290px, calc(100vw - 32px));
+    top: 100%;
     font-size: 13px;
+  }
+
+  .market-nav-list a {
+    padding-inline: 20px;
+  }
+
+  .market-subnav a {
+    padding-left: 38px;
   }
 
   .market-hero {
@@ -1112,7 +1529,7 @@ a {
     flex: 1;
     background:
       linear-gradient(180deg, var(--market-cream) 0%, rgba(246, 244, 236, .05) 35%),
-      url("https://crystalgardenestate.com/wp-content/uploads/2026/07/5938094214790974933.jpg") center/cover no-repeat;
+      url("/assets/estate/crown-city-ukwulu.jpg") center/cover no-repeat;
   }
 
   .hero-note {
@@ -1201,6 +1618,81 @@ a {
     grid-template-columns: 1fr;
     gap: 24px;
     padding: 50px 16px 55px;
+  }
+
+  .information-section {
+    padding: 50px 16px;
+  }
+
+  .information-heading {
+    margin-bottom: 23px;
+  }
+
+  .information-heading h2 {
+    font-size: 30px;
+  }
+
+  .information-heading p,
+  .information-card p,
+  .information-columns p,
+  .information-columns li,
+  .faq-list details p,
+  .story-callout span {
+    font-size: 12px;
+  }
+
+  .information-grid,
+  .impact-grid,
+  .estate-directory-grid,
+  .information-columns,
+  .contact-details-grid {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+
+  .information-card,
+  .information-columns > article,
+  .contact-details-grid article {
+    padding: 18px;
+  }
+
+  .values-panel {
+    padding: 18px;
+  }
+
+  .values-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .impact-grid {
+    margin-bottom: 17px;
+  }
+
+  .impact-grid article {
+    padding: 16px;
+  }
+
+  .company-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+
+  .company-gallery img {
+    height: 140px;
+  }
+
+  .company-gallery figcaption {
+    padding: 9px;
+    font-size: 10px;
+  }
+
+  .faq-list details {
+    padding: 14px;
+  }
+
+  .information-disclaimer {
+    font-size: 11px;
   }
 
   .submit-intro {

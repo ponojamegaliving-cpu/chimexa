@@ -10,6 +10,8 @@ const propertySubmissionForm = document.getElementById("propertySubmissionForm")
 const submissionStatus = document.getElementById("submissionStatus");
 const marketMenuToggle = document.getElementById("marketMenuToggle");
 const marketNav = document.getElementById("marketNav");
+const aboutSubmenuToggle = document.querySelector(".market-submenu-toggle");
+const aboutSubnav = document.getElementById("aboutSubnav");
 const FAVORITES_KEY = "crystalGardenSavedLandListings";
 let properties = [];
 let showFavoritesOnly = false;
@@ -17,14 +19,24 @@ let showFavoritesOnly = false;
 function closeMarketMenu() {
   marketNav.hidden = true;
   marketMenuToggle.setAttribute("aria-expanded", "false");
-  marketMenuToggle.setAttribute("aria-label", "Open navigation menu");
+  aboutSubnav.hidden = true;
+  aboutSubmenuToggle.setAttribute("aria-expanded", "false");
 }
 
 marketMenuToggle.addEventListener("click", () => {
   const isExpanded = marketMenuToggle.getAttribute("aria-expanded") === "true";
   marketNav.hidden = isExpanded;
   marketMenuToggle.setAttribute("aria-expanded", String(!isExpanded));
-  marketMenuToggle.setAttribute("aria-label", isExpanded ? "Open navigation menu" : "Close navigation menu");
+  if (isExpanded) {
+    aboutSubnav.hidden = true;
+    aboutSubmenuToggle.setAttribute("aria-expanded", "false");
+  }
+});
+
+aboutSubmenuToggle.addEventListener("click", () => {
+  const isExpanded = aboutSubmenuToggle.getAttribute("aria-expanded") === "true";
+  aboutSubnav.hidden = isExpanded;
+  aboutSubmenuToggle.setAttribute("aria-expanded", String(!isExpanded));
 });
 
 marketNav.addEventListener("click", (event) => {
@@ -173,9 +185,6 @@ function showPropertyDetails(property) {
     ? '<p class="dialog-demo-note">This is fictional sample land. The location, title, boundaries, price, and availability are examples only; verify these details independently for any real property.</p>'
     : `<a class="dialog-action" href="tel:${escapeHtml(phone)}">Call ${escapeHtml(property.agentName || "agent")}</a>
        ${whatsappPhone ? `<a class="dialog-action dialog-action-secondary" href="https://wa.me/${escapeHtml(whatsappPhone)}" target="_blank" rel="noopener noreferrer">WhatsApp agent</a>` : ""}`;
-  const sourceLink = property.sourceUrl
-    ? `<a class="dialog-action dialog-action-secondary" href="${escapeHtml(property.sourceUrl)}" target="_blank" rel="noopener noreferrer">View official listing</a>`
-    : "";
 
   propertyDetails.innerHTML = `<div class="dialog-gallery">${gallery}</div>
     <div class="dialog-content">
@@ -187,7 +196,6 @@ function showPropertyDetails(property) {
       <p class="dialog-description">${escapeHtml(property.description || "Contact the realtor for more information.")}</p>
       <div class="dialog-actions">
         ${contactLinks}
-        ${sourceLink}
         <a class="dialog-action dialog-action-secondary" href="${mapUrl}" target="_blank" rel="noopener noreferrer">Open map</a>
       </div>
       ${property.isOfficial ? '<p class="official-listing-note">Listing details are from Crystal Garden Estate. Confirm current price, availability, plot size, location, and land documents directly with the sales team.</p>' : ""}
