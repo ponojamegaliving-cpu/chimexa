@@ -2,6 +2,7 @@ const registrationForm = document.getElementById("registrationForm");
 const registrationStatus = document.getElementById("registrationStatus");
 const registrationSubmit = document.getElementById("registrationSubmit");
 const profilePhotoInput = document.getElementById("realtorProfilePhoto");
+const profilePhotoCameraInput = document.getElementById("realtorProfilePhotoCamera");
 const profilePhotoValue = document.getElementById("realtorProfilePhotoValue");
 const profilePhotoPreview = document.getElementById("realtorProfilePhotoPreview");
 const profilePhotoPreviewWrap = document.getElementById("realtorProfilePhotoPreviewWrap");
@@ -12,27 +13,29 @@ const localDate = new Date(dateOfRegistration.getTime() - dateOfRegistration.get
 
 registrationForm.elements.namedItem("DATE OF REG").value = localDate;
 
-profilePhotoInput.addEventListener("change", (event) => {
-  const file = event.target.files && event.target.files[0];
+function clearProfilePhoto() {
+  profilePhotoInput.value = "";
+  profilePhotoCameraInput.value = "";
+  profilePhotoValue.value = "";
+  profilePhotoPreview.src = "";
+  profilePhotoPreviewWrap.classList.add("hidden");
+}
+
+function handleProfilePhoto(file) {
   if (!file) {
-    profilePhotoValue.value = "";
-    profilePhotoPreviewWrap.classList.add("hidden");
+    clearProfilePhoto();
     return;
   }
 
   if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
-    profilePhotoInput.value = "";
-    profilePhotoValue.value = "";
-    profilePhotoPreviewWrap.classList.add("hidden");
+    clearProfilePhoto();
     registrationStatus.textContent = "Choose a JPEG, PNG, WebP, or GIF profile picture.";
     registrationStatus.className = "registration-status registration-status-error";
     return;
   }
 
   if (file.size > 5 * 1024 * 1024) {
-    profilePhotoInput.value = "";
-    profilePhotoValue.value = "";
-    profilePhotoPreviewWrap.classList.add("hidden");
+    clearProfilePhoto();
     registrationStatus.textContent = "Profile pictures must be smaller than 5 MB.";
     registrationStatus.className = "registration-status registration-status-error";
     return;
@@ -48,13 +51,19 @@ profilePhotoInput.addEventListener("change", (event) => {
     registrationStatus.className = "registration-status";
   };
   reader.onerror = () => {
-    profilePhotoInput.value = "";
-    profilePhotoValue.value = "";
-    profilePhotoPreviewWrap.classList.add("hidden");
+    clearProfilePhoto();
     registrationStatus.textContent = "Could not read that picture. Please choose another image.";
     registrationStatus.className = "registration-status registration-status-error";
   };
   reader.readAsDataURL(file);
+}
+
+profilePhotoInput.addEventListener("change", (event) => {
+  handleProfilePhoto(event.target.files && event.target.files[0]);
+});
+
+profilePhotoCameraInput.addEventListener("change", (event) => {
+  handleProfilePhoto(event.target.files && event.target.files[0]);
 });
 
 registrationForm.addEventListener("submit", async (event) => {
@@ -80,10 +89,7 @@ registrationForm.addEventListener("submit", async (event) => {
 
     registrationForm.reset();
     registrationForm.elements.namedItem("DATE OF REG").value = localDate;
-    profilePhotoInput.value = "";
-    profilePhotoValue.value = "";
-    profilePhotoPreview.src = "";
-    profilePhotoPreviewWrap.classList.add("hidden");
+    clearProfilePhoto();
     registrationStatus.textContent = `Thanks for registering. Your realtor ID is ${data.record["REALTOR ID NO"]}. You can now sign in with your phone number or email.`;
     registrationStatus.classList.add("registration-status-success");
   } catch (error) {

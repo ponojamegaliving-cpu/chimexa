@@ -31,8 +31,13 @@
           <h2>Registration questionnaire</h2>
           <div class="registration-grid">
             <div class="registration-field registration-field-wide">
-              <label for="realtorProfilePhoto">Profile picture (optional)</label>
-              <input id="realtorProfilePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+              <span class="registration-photo-label">Profile picture (optional)</span>
+              <div class="registration-photo-actions">
+                <label class="registration-photo-button" for="realtorProfilePhoto">Choose from gallery</label>
+                <label class="registration-photo-button registration-photo-camera" for="realtorProfilePhotoCamera">Take a selfie</label>
+              </div>
+              <input id="realtorProfilePhoto" class="registration-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" />
+              <input id="realtorProfilePhotoCamera" class="registration-photo-input" type="file" accept="image/jpeg,image/png,image/webp" capture="user" />
               <input id="realtorProfilePhotoValue" name="PROFILE PHOTO" type="hidden" />
               <div id="realtorProfilePhotoPreviewWrap" class="registration-photo-preview hidden">
                 <img id="realtorProfilePhotoPreview" alt="Realtor profile picture preview" />

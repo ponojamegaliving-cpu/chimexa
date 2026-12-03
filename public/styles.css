@@ -1083,6 +1083,52 @@ th {
   background: #faf6e9;
 }
 
+.registration-photo-label {
+  display: block;
+  margin-top: 12px;
+  color: #28543a;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.registration-photo-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.registration-photo-button {
+  display: inline-flex;
+  min-height: 46px;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #7e9e75;
+  border-radius: 9px;
+  background: #faf6e9;
+  color: #28543a;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.registration-photo-camera {
+  border-color: #287846;
+  background: #287846;
+  color: #fff;
+}
+
+.registration-photo-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .registration-photo-preview {
   min-height: 120px;
   margin-top: 12px;
@@ -1186,6 +1232,10 @@ th {
 
   .registration-field-wide {
     grid-column: auto;
+  }
+
+  .registration-photo-actions {
+    flex-direction: column;
   }
 }
 
