@@ -4,6 +4,13 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");
 
+process.env.GOOGLE_SHEET_ID = "";
+process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL = "";
+process.env.GOOGLE_PRIVATE_KEY = "";
+process.env.DB_SERVER = "";
+process.env.DB_NAME = "";
+process.env.DB_USER = "";
+process.env.DB_PASSWORD = "";
 const testDirectory = path.join(__dirname, ".tmp-properties-tests");
 const propertiesPath = path.join(testDirectory, "properties.json");
 const realtorsPath = path.join(testDirectory, "realtors.csv");
@@ -11,9 +18,11 @@ process.env.PROPERTIES_FILE_PATH = propertiesPath;
 process.env.REALTORS_CSV_PATH = realtorsPath;
 process.env.ADMIN_NAME = "Marketplace Test Admin";
 process.env.ADMIN_PASSWORD = "marketplace-test-password";
+process.env.SESSION_SECRET = "marketplace-test-session-secret-with-at-least-32-characters";
 
 const { records } = require("../server/data");
 const { writeRecords } = require("../server/googleSheets");
+const { createSessionToken } = require("../server/auth");
 const {
   officialProperties,
   readProperties,
@@ -63,6 +72,7 @@ test.after(async () => {
   delete process.env.REALTORS_CSV_PATH;
   delete process.env.ADMIN_NAME;
   delete process.env.ADMIN_PASSWORD;
+  delete process.env.SESSION_SECRET;
 });
 
 test("starts with verified official estate listings and returns only approved land for sale", async () => {
@@ -169,20 +179,65 @@ test("registered agents submit pending listings and admins approve or delete the
   const denied = await fetch(`${baseUrl}/properties/admin/list`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ adminName: "wrong", adminPassword: "wrong" })
+    body: JSON.stringify(credentials)
   });
   assert.equal(denied.status, 401);
 
-  const unregistered = await fetch(`${baseUrl}/properties/submissions`, {
+  const loginResponse = await fetch(`${baseUrl}/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role: "admin", ...credentials })
+  });
+  assert.equal(loginResponse.status, 200);
+  const setCookie = loginResponse.headers.get("set-cookie");
+  assert.match(setCookie, /HttpOnly/i);
+  const sessionCookie = setCookie.split(";")[0];
+  const adminHeaders = { "Content-Type": "application/json", Cookie: sessionCookie };
+  const realtorSession = createSessionToken({
+    role: "realtor",
+    name: records[0]["REALTORS NAME"],
+    phone: records[0]["REALTOR PHONE NO"],
+    email: records[0]["REALTOR EMAIL ADDRESS"]
+  });
+  const realtorHeaders = { "Content-Type": "application/json", Cookie: `realtor_session=${encodeURIComponent(realtorSession)}` };
+
+  const adminDashboardWithoutSession = await fetch(`${baseUrl}/dashboard?role=admin`);
+  assert.equal(adminDashboardWithoutSession.status, 401);
+  const adminDashboardWithSession = await fetch(`${baseUrl}/dashboard?role=admin`, {
+    headers: { Cookie: sessionCookie }
+  });
+  assert.equal(adminDashboardWithSession.status, 200);
+  const realtorDashboard = await fetch(`${baseUrl}/dashboard?role=realtor&phone=someone-else@example.com`, {
+    headers: realtorHeaders
+  });
+  assert.equal(realtorDashboard.status, 200);
+  const realtorRows = (await realtorDashboard.json()).rows;
+  assert.equal(realtorRows.length, 1);
+  assert.equal(realtorRows[0]["BANK A/C NO"].slice(-4), String(records[0]["BANK A/C NO"]).slice(-4));
+  assert.ok(realtorRows[0]["BANK A/C NO"].startsWith("*"));
+  const deniedLeadList = await fetch(`${baseUrl}/admin/leads`);
+  assert.equal(deniedLeadList.status, 401);
+
+  const unregistered = await fetch(`${baseUrl}/properties/submissions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Cookie: `realtor_session=${encodeURIComponent(createSessionToken({ role: "realtor", phone: "00000000000" }))}`
+    },
     body: JSON.stringify({ realtorPhone: "00000000000", property: sampleProperty() })
   });
   assert.equal(unregistered.status, 403);
 
-  const houseSubmission = await fetch(`${baseUrl}/properties/submissions`, {
+  const missingPropertySession = await fetch(`${baseUrl}/properties/submissions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ property: sampleProperty() })
+  });
+  assert.equal(missingPropertySession.status, 401);
+
+  const houseSubmission = await fetch(`${baseUrl}/properties/submissions`, {
+    method: "POST",
+    headers: realtorHeaders,
     body: JSON.stringify({
       realtorPhone: records[0]["REALTOR PHONE NO"],
       property: sampleProperty({ propertyType: "house" })
@@ -193,7 +248,7 @@ test("registered agents submit pending listings and admins approve or delete the
 
   const rentalSubmission = await fetch(`${baseUrl}/properties/submissions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: realtorHeaders,
     body: JSON.stringify({
       realtorPhone: records[0]["REALTOR PHONE NO"],
       property: sampleProperty({ listingType: "rent" })
@@ -204,7 +259,7 @@ test("registered agents submit pending listings and admins approve or delete the
 
   const submittedResponse = await fetch(`${baseUrl}/properties/submissions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: realtorHeaders,
     body: JSON.stringify({
       realtorPhone: records[0]["REALTOR PHONE NO"],
       property: sampleProperty({ agentName: "Cannot impersonate an agent" })
@@ -221,8 +276,8 @@ test("registered agents submit pending listings and admins approve or delete the
 
   const reviewResponse = await fetch(`${baseUrl}/properties/admin/${submitted.property.id}/review`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...credentials, status: "approved" })
+    headers: adminHeaders,
+    body: JSON.stringify({ status: "approved" })
   });
   assert.equal(reviewResponse.status, 200);
   const approvedResponse = await fetch(`${baseUrl}/properties?search=Sunny+Lekki`);
@@ -232,16 +287,15 @@ test("registered agents submit pending listings and admins approve or delete the
 
   const removed = await fetch(`${baseUrl}/properties/admin/${submitted.property.id}/delete`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(credentials)
+    headers: adminHeaders,
+    body: JSON.stringify({})
   });
   assert.equal(removed.status, 200);
 
   const directResponse = await fetch(`${baseUrl}/properties/admin`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: adminHeaders,
     body: JSON.stringify({
-      ...credentials,
       property: sampleProperty({ title: "Admin published land" }),
       agentName: "Jane Agent",
       agentPhone: "08000000000",

@@ -1,4 +1,5 @@
 const express = require("express");
+const { timingSafeEqual } = require("node:crypto");
 const { readRecords, writeRecords, normalize, importCsvRecords } = require("./googleSheets");
 const { REALTOR_FORM_FIELDS, extractRegistrationForm } = require("./registrationFormVision");
 const {
@@ -9,11 +10,25 @@ const {
   updatePropertyStatus,
   deleteProperty
 } = require("./properties");
+const { setSessionCookie, clearSessionCookie, requireRole, readSession, isSessionSecretConfigured } = require("./auth");
+const { normalizePhone, requestLoginCode, verifyLoginCode, isTwilioConfigured, sendSms } = require("./sms");
+const { isDatabaseConfigured } = require("./db");
+const {
+  writeAuditLog,
+  listAuditLogs,
+  listLeads,
+  createLead,
+  updateLead,
+  listLedgerEntries,
+  createLedgerEntry,
+  updateLedgerStatus
+} = require("./adminData");
 
 const router = express.Router();
-const ADMIN_NAME = process.env.ADMIN_NAME || "ONOJA PAUL";
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "12345";
+const ADMIN_NAME = process.env.ADMIN_NAME || "";
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const OLLAMA_VISION_MODEL = process.env.OLLAMA_VISION_MODEL || "qwen2.5vl:3b";
+const adminLoginAttempts = new Map();
 
 function getOllamaHost() {
   return (process.env.OLLAMA_HOST || "http://127.0.0.1:11434").replace(/\/$/, "");
@@ -29,6 +44,7 @@ function getOpenAiModel() {
 const imageExtractionRequests = new Map();
 const formScreeningRequests = new Map();
 const propertySubmissionRequests = new Map();
+const registrationRequests = new Map();
 
 function isImageExtractionRateLimited(req) {
   const now = Date.now();
@@ -251,7 +267,28 @@ function generateNextRealtorId(rows) {
 }
 
 function isValidAdminCredentials(adminName, adminPassword) {
-  return normalize(adminName) === normalize(ADMIN_NAME) && String(adminPassword || "") === ADMIN_PASSWORD;
+  if (!ADMIN_NAME || !ADMIN_PASSWORD) return false;
+  const submittedPassword = Buffer.from(String(adminPassword || ""));
+  const configuredPassword = Buffer.from(ADMIN_PASSWORD);
+  return normalize(adminName) === normalize(ADMIN_NAME) &&
+    submittedPassword.length === configuredPassword.length &&
+    timingSafeEqual(submittedPassword, configuredPassword);
+}
+
+function isAdminLoginRateLimited(req) {
+  const now = Date.now();
+  for (const [key, attempt] of adminLoginAttempts) {
+    if (attempt.expiresAt <= now) adminLoginAttempts.delete(key);
+  }
+  const address = req.ip || req.socket?.remoteAddress || "unknown";
+  const current = adminLoginAttempts.get(address);
+  if (!current || current.expiresAt <= now) {
+    adminLoginAttempts.set(address, { count: 1, expiresAt: now + 60_000 });
+    return false;
+  }
+  if (current.count >= 10) return true;
+  current.count += 1;
+  return false;
 }
 
 function validateRealtorProfilePhoto(record) {
@@ -308,7 +345,10 @@ async function createRealtorRecord(input) {
   }
 
   records.push(record);
-  await writeRecords(records);
+  const saved = await writeRecords(records);
+  if (!saved) {
+    return { status: 500, body: { error: "The Realtor record could not be saved." } };
+  }
   return { status: 201, body: { record } };
 }
 
@@ -320,7 +360,7 @@ function resolveLoginUser(records, loginValue, role) {
   }
 
   if (role === "referrer") {
-    const referrerMatch = records.find((record) => normalize(record["REFEREE PHONE NO"]) === matcher);
+    const referrerMatch = records.find((record) => normalizePhone(record["REFEREE PHONE NO"]) === normalizePhone(matcher));
     if (!referrerMatch) {
       return null;
     }
@@ -335,7 +375,8 @@ function resolveLoginUser(records, loginValue, role) {
   }
 
   const realtorMatch = records.find((record) => {
-    return normalize(record["REALTOR PHONE NO"]) === matcher || normalize(record["REALTOR EMAIL ADDRESS"]) === matcher;
+    return normalizePhone(record["REALTOR PHONE NO"]) === normalizePhone(matcher) ||
+      normalize(record["REALTOR EMAIL ADDRESS"]) === matcher;
   });
 
   if (!realtorMatch) {
@@ -362,11 +403,42 @@ function getReferrerRows(records, phone) {
     }));
 }
 
+function maskSensitiveAccount(value) {
+  const account = String(value || "").trim();
+  if (!account) return "";
+  if (account.length <= 4) return "****";
+  return `${"*".repeat(Math.min(8, account.length - 4))}${account.slice(-4)}`;
+}
+
+function maskRealtorSensitiveFields(record) {
+  return {
+    ...record,
+    "BANK A/C NO": maskSensitiveAccount(record["BANK A/C NO"]),
+    "REFEREE BANK A/C NO": maskSensitiveAccount(record["REFEREE BANK A/C NO"])
+  };
+}
+
 function isPropertySubmissionRateLimited(req) {
   const now = Date.now();
   const address = req.ip || req.socket?.remoteAddress || "unknown";
   for (const [key, request] of propertySubmissionRequests) {
     if (request.expiresAt <= now) propertySubmissionRequests.delete(key);
+  }
+
+  function isPublicRegistrationRateLimited(req) {
+    const now = Date.now();
+    const address = req.ip || req.socket?.remoteAddress || "unknown";
+    for (const [key, request] of registrationRequests) {
+      if (request.expiresAt <= now) registrationRequests.delete(key);
+    }
+    const current = registrationRequests.get(address);
+    if (!current || current.expiresAt <= now) {
+      registrationRequests.set(address, { count: 1, expiresAt: now + 60 * 60_000 });
+      return false;
+    }
+    if (current.count >= 10) return true;
+    current.count += 1;
+    return false;
   }
 
   const current = propertySubmissionRequests.get(address);
@@ -385,6 +457,40 @@ function sendPropertyError(res, error, fallback) {
   return res.status(status).json({ error: error.message || fallback });
 }
 
+async function notifyBySms(phone, message) {
+  if (!isTwilioConfigured()) return { notificationWarning: "SMS notifications are not configured." };
+  try {
+    await sendSms(normalizePhone(phone), message);
+    return {};
+  } catch (error) {
+    console.error("SMS notification failed.", error);
+    return { notificationWarning: error.message || "SMS notification could not be sent." };
+  }
+}
+
+async function notifyRealtorById(realtorId, message) {
+  try {
+    const records = await readRecords();
+    const realtor = records.find((record) => normalize(record["REALTOR ID NO"]) === normalize(realtorId));
+    if (!realtor) return { notificationWarning: "The record was saved, but the assigned Realtor could not be found for SMS." };
+    return await notifyBySms(realtor["REALTOR PHONE NO"], message);
+  } catch (error) {
+    console.error("Unable to look up the assigned Realtor for SMS.", error);
+    return { notificationWarning: "The record was saved, but its SMS notification could not be sent." };
+  }
+}
+
+async function auditAction(actor, actionName, entityType, entityId, details = {}) {
+  if (!isDatabaseConfigured()) return {};
+  try {
+    await writeAuditLog(actor, actionName, entityType, entityId, details);
+    return {};
+  } catch (error) {
+    console.error("Audit log write failed after a completed operation.", error);
+    return { auditWarning: "The change was saved, but its audit event could not be recorded." };
+  }
+}
+
 router.get("/properties", async (req, res) => {
   try {
     const properties = await readProperties();
@@ -394,15 +500,15 @@ router.get("/properties", async (req, res) => {
   }
 });
 
-router.post("/properties/submissions", async (req, res) => {
+router.post("/properties/submissions", requireRole("realtor"), async (req, res) => {
   if (isPropertySubmissionRateLimited(req)) {
     return res.status(429).json({ error: "Too many property submissions. Try again in a minute." });
   }
 
   try {
-    const realtorPhone = normalize(req.body?.realtorPhone);
+    const realtorPhone = normalizePhone(req.user.phone);
     const records = await readRecords();
-    const realtor = records.find((record) => normalize(record["REALTOR PHONE NO"]) === realtorPhone);
+    const realtor = records.find((record) => normalizePhone(record["REALTOR PHONE NO"]) === realtorPhone);
     if (!realtor) {
       return res.status(403).json({ error: "Only registered realtors can submit property listings." });
     }
@@ -416,21 +522,23 @@ router.post("/properties/submissions", async (req, res) => {
       properties.push(property);
       return property;
     });
+    const notification = await notifyBySms(
+      realtor["REALTOR PHONE NO"],
+      `Your listing "${property.title.slice(0, 100)}" was submitted for administrator review.`
+    );
+    const audit = await auditAction(req.user, "property.submitted", "property", property.id, { status: property.status });
     return res.status(201).json({
       property,
-      message: "Your listing was submitted for review and is not yet public."
+      message: "Your listing was submitted for review and is not yet public.",
+      ...notification,
+      ...audit
     });
   } catch (error) {
     return sendPropertyError(res, error, "Unable to submit this property listing.");
   }
 });
 
-router.post("/properties/admin/list", async (req, res) => {
-  const { adminName, adminPassword } = req.body || {};
-  if (!isValidAdminCredentials(adminName, adminPassword)) {
-    return res.status(401).json({ error: "Admin credentials are required to manage property listings." });
-  }
-
+router.post("/properties/admin/list", requireRole("admin"), async (req, res) => {
   try {
     return res.json({ properties: await readProperties() });
   } catch (error) {
@@ -438,12 +546,7 @@ router.post("/properties/admin/list", async (req, res) => {
   }
 });
 
-router.post("/properties/admin", async (req, res) => {
-  const { adminName, adminPassword } = req.body || {};
-  if (!isValidAdminCredentials(adminName, adminPassword)) {
-    return res.status(401).json({ error: "Admin credentials are required to publish a property listing." });
-  }
-
+router.post("/properties/admin", requireRole("admin"), async (req, res) => {
   try {
     const property = createProperty(req.body?.property, {
       name: req.body?.agentName,
@@ -454,82 +557,245 @@ router.post("/properties/admin", async (req, res) => {
       properties.push(property);
       return property;
     });
-    return res.status(201).json({ property });
+    const notification = property.agentPhone
+      ? await notifyBySms(property.agentPhone, `Your land listing "${property.title.slice(0, 100)}" was published.`)
+      : {};
+    const audit = await auditAction(req.user, "property.published", "property", property.id, { status: property.status });
+    return res.status(201).json({ property, ...notification, ...audit });
   } catch (error) {
     return sendPropertyError(res, error, "Unable to publish this property listing.");
   }
 });
 
-router.post("/properties/admin/:id/review", async (req, res) => {
-  const { adminName, adminPassword, status } = req.body || {};
-  if (!isValidAdminCredentials(adminName, adminPassword)) {
-    return res.status(401).json({ error: "Admin credentials are required to review property listings." });
-  }
-
+router.post("/properties/admin/:id/review", requireRole("admin"), async (req, res) => {
+  const { status } = req.body || {};
   try {
     const property = await updateProperties((properties) => updatePropertyStatus(properties, req.params.id, status));
     if (!property) return res.status(404).json({ error: "Property listing not found." });
-    return res.json({ property });
+    const notification = property.agentPhone
+      ? await notifyBySms(property.agentPhone, `Your land listing "${property.title.slice(0, 100)}" was ${property.status}.`)
+      : {};
+    const audit = await auditAction(req.user, "property.reviewed", "property", property.id, { status: property.status });
+    return res.json({ property, ...notification, ...audit });
   } catch (error) {
     return sendPropertyError(res, error, "Unable to review this property listing.");
   }
 });
 
-router.post("/properties/admin/:id/delete", async (req, res) => {
-  const { adminName, adminPassword } = req.body || {};
-  if (!isValidAdminCredentials(adminName, adminPassword)) {
-    return res.status(401).json({ error: "Admin credentials are required to delete property listings." });
-  }
-
+router.post("/properties/admin/:id/delete", requireRole("admin"), async (req, res) => {
   try {
     const deleted = await updateProperties((properties) => deleteProperty(properties, req.params.id));
     if (!deleted) return res.status(404).json({ error: "Property listing not found." });
-    return res.json({ success: true });
+    const audit = await auditAction(req.user, "property.deleted", "property", req.params.id);
+    return res.json({ success: true, ...audit });
   } catch (error) {
     return sendPropertyError(res, error, "Unable to delete this property listing.");
   }
 });
 
 router.post("/login", async (req, res) => {
-  const { loginValue, role, adminName, adminPassword } = req.body || {};
+  const { role, adminName, adminPassword } = req.body || {};
 
   if (role === "admin") {
+    if (isAdminLoginRateLimited(req)) {
+      return res.status(429).json({ error: "Too many sign-in attempts. Try again in a minute." });
+    }
+    if (!ADMIN_NAME || !ADMIN_PASSWORD || !isSessionSecretConfigured() ||
+        (process.env.NODE_ENV === "production" && ADMIN_PASSWORD.length < 12)) {
+      return res.status(503).json({ error: "Administrator credentials and a strong session secret must be configured on the server." });
+    }
     if (!isValidAdminCredentials(adminName, adminPassword)) {
       return res.status(401).json({ error: "Invalid admin name or password" });
     }
+    const user = {
+      role: "admin",
+      name: ADMIN_NAME,
+      phone: "ADMIN",
+      email: "admin@local",
+      refereePhone: ""
+    };
+    if (process.env.NODE_ENV === "production") {
+      try {
+        await requestLoginCode(process.env.ADMIN_PHONE, "admin", req.ip || req.socket?.remoteAddress, true);
+        return res.json({ requiresVerification: true, message: "A verification code was sent to the administrator phone." });
+      } catch (error) {
+        return res.status(error.status || 500).json({ error: error.message || "Unable to send an administrator verification code." });
+      }
+    }
 
-    return res.json({
-      user: {
+    adminLoginAttempts.delete(req.ip || req.socket?.remoteAddress || "unknown");
+    setSessionCookie(res, user);
+    return res.json({ user });
+  }
+
+  return res.status(410).json({ error: "Phone sign-in now requires an SMS verification code." });
+});
+
+router.post("/login/request-code", async (req, res) => {
+  const { phone, role } = req.body || {};
+  if (!["realtor", "referrer"].includes(role)) {
+    return res.status(400).json({ error: "Choose Realtor or Referrer sign-in." });
+  }
+  try {
+    const records = await readRecords();
+    const normalizedPhone = normalizePhone(phone);
+    const eligible = role === "realtor"
+      ? records.some((record) => normalizePhone(record["REALTOR PHONE NO"]) === normalizedPhone)
+      : records.some((record) => normalizePhone(record["REFEREE PHONE NO"]) === normalizedPhone);
+    const result = await requestLoginCode(phone, role, req.ip || req.socket?.remoteAddress, eligible);
+    return res.json(result);
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message || "Unable to request a verification code." });
+  }
+});
+
+router.post("/login/verify-code", async (req, res) => {
+  const { phone, role, code } = req.body || {};
+  if (!["admin", "realtor", "referrer"].includes(role)) {
+    return res.status(400).json({ error: "Choose a valid account role." });
+  }
+  try {
+    if (role === "admin") {
+      if (process.env.NODE_ENV !== "production" || !process.env.ADMIN_PHONE) {
+        return res.status(400).json({ error: "Administrator verification is not available for this deployment." });
+      }
+      if (!verifyLoginCode(process.env.ADMIN_PHONE, role, code, req.ip || req.socket?.remoteAddress)) {
+        return res.status(401).json({ error: "The verification code is invalid or expired." });
+      }
+      const user = {
         role: "admin",
         name: ADMIN_NAME,
         phone: "ADMIN",
         email: "admin@local",
         refereePhone: ""
-      }
-    });
+      };
+      adminLoginAttempts.delete(req.ip || req.socket?.remoteAddress || "unknown");
+      setSessionCookie(res, user);
+      return res.json({ user });
+    }
+
+    const records = await readRecords();
+    if (!verifyLoginCode(phone, role, code, req.ip || req.socket?.remoteAddress)) {
+      return res.status(401).json({ error: "The verification code is invalid or expired." });
+    }
+    const user = resolveLoginUser(records, phone, role);
+    if (!user) return res.status(401).json({ error: "The verification code is invalid or expired." });
+    setSessionCookie(res, user);
+    return res.json({ user });
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message || "Unable to verify this code." });
   }
+});
 
-  const records = await readRecords();
+router.post("/logout", (req, res) => {
+  clearSessionCookie(res);
+  return res.json({ success: true });
+});
 
-  if (!loginValue) {
-    return res.status(400).json({ error: "loginValue is required" });
+router.get("/admin/audit", requireRole("admin"), async (req, res) => {
+  try {
+    const logs = await listAuditLogs(req.query.limit || 100);
+    return res.json({ logs });
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message || "Unable to load audit logs." });
   }
+});
 
-  const resolvedUser = resolveLoginUser(records, loginValue, role);
-
-  if (!resolvedUser) {
-    return res.status(401).json({ error: "Invalid login details" });
+router.get("/admin/leads", requireRole("admin"), async (req, res) => {
+  try {
+    return res.json({ leads: await listLeads(req.query.limit || 200) });
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message || "Unable to load leads." });
   }
+});
 
-  return res.json({ user: resolvedUser });
+router.post("/admin/leads", requireRole("admin"), async (req, res) => {
+  try {
+    if (req.body?.assignedRealtorId) {
+      const records = await readRecords();
+      const assignedExists = records.some((record) =>
+        normalize(record["REALTOR ID NO"]) === normalize(req.body.assignedRealtorId)
+      );
+      if (!assignedExists) return res.status(400).json({ error: "Choose an existing Realtor ID for this assignment." });
+    }
+    const lead = await createLead(req.body, req.user);
+    const notification = lead.AssignedRealtorId
+      ? await notifyRealtorById(lead.AssignedRealtorId, "A new client lead has been assigned to you. Sign in to view the details.")
+      : {};
+    return res.status(201).json({ lead, ...notification, ...(lead.auditWarning ? { auditWarning: lead.auditWarning } : {}) });
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message || "Unable to create this lead." });
+  }
+});
+
+router.patch("/admin/leads/:id", requireRole("admin"), async (req, res) => {
+  try {
+    const lead = await updateLead(req.params.id, req.body, req.user);
+    if (!lead) return res.status(404).json({ error: "Lead not found." });
+    return res.json({ lead, ...(lead.auditWarning ? { auditWarning: lead.auditWarning } : {}) });
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message || "Unable to update this lead." });
+  }
+});
+
+router.get("/admin/ledger", requireRole("admin"), async (req, res) => {
+  try {
+    return res.json({ entries: await listLedgerEntries(req.query.realtorId, req.query.limit || 200) });
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message || "Unable to load payment records." });
+  }
+});
+
+router.post("/admin/ledger", requireRole("admin"), async (req, res) => {
+  try {
+    const records = await readRecords();
+    const realtorExists = records.some((record) =>
+      normalize(record["REALTOR ID NO"]) === normalize(req.body?.realtorId)
+    );
+    if (!realtorExists) return res.status(400).json({ error: "Choose an existing Realtor ID." });
+    const entry = await createLedgerEntry(req.body, req.user);
+    return res.status(201).json({ entry, ...(entry.auditWarning ? { auditWarning: entry.auditWarning } : {}) });
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message || "Unable to create this payment record." });
+  }
+});
+
+router.patch("/admin/ledger/:id/status", requireRole("admin"), async (req, res) => {
+  try {
+    const entry = await updateLedgerStatus(req.params.id, req.body?.status, req.user);
+    if (!entry) return res.status(404).json({ error: "Payment record not found." });
+    const notification = await notifyRealtorById(entry.RealtorId, "A payment or commission ledger entry was updated. Sign in to view it.");
+    return res.json({ entry, ...notification, ...(entry.auditWarning ? { auditWarning: entry.auditWarning } : {}) });
+  } catch (error) {
+    return res.status(error.status || 500).json({ error: error.message || "Unable to update this payment record." });
+  }
 });
 
 router.post("/realtors", async (req, res) => {
-  const result = await createRealtorRecord(req.body);
-  return res.status(result.status).json(result.body);
+  if (!readSession(req) && isPublicRegistrationRateLimited(req)) {
+    return res.status(429).json({ error: "Too many registration attempts. Try again later." });
+  }
+  try {
+    const result = await createRealtorRecord(req.body);
+    if (result.status === 201) {
+      const record = result.body.record;
+      const actor = readSession(req) || { name: record["REALTORS NAME"], role: "public_registration" };
+      const audit = await auditAction(
+        actor,
+        actor.role === "admin" ? "realtor.created" : "realtor.registered",
+        "realtor",
+        record["REALTOR ID NO"]
+      );
+      return res.status(result.status).json({ ...result.body, ...audit });
+    }
+    return res.status(result.status).json(result.body);
+  } catch (error) {
+    console.error("Unable to create a Realtor record.", error);
+    return res.status(error.status || 500).json({ error: error.status ? error.message : "Unable to save this Realtor record." });
+  }
 });
 
-router.post("/realtors/import", async (req, res) => {
+router.post("/realtors/import", requireRole("admin"), async (req, res) => {
   const csvText = String(req.body?.csv || "");
 
   if (!csvText.trim()) {
@@ -538,7 +804,8 @@ router.post("/realtors/import", async (req, res) => {
 
   try {
     const rows = await importCsvRecords(csvText);
-    return res.json({ rows });
+    const audit = await auditAction(req.user, "realtor.imported", "realtor_batch", null, { recordCount: rows.length });
+    return res.json({ rows, ...audit });
   } catch (error) {
     return res.status(400).json({ error: error.message || "Unable to import CSV" });
   }
@@ -557,14 +824,9 @@ router.post("/realtors/extract-image", async (req, res) => {
   }
 });
 
-router.post("/realtors/screen-registration-form", async (req, res) => {
+router.post("/realtors/screen-registration-form", requireRole("admin"), async (req, res) => {
   if (isFormScreeningRateLimited(req)) {
     return res.status(429).json({ error: "Too many form screening requests. Try again in a minute." });
-  }
-
-  const { adminName, adminPassword } = req.body || {};
-  if (!isValidAdminCredentials(adminName, adminPassword)) {
-    return res.status(401).json({ error: "Admin credentials are required to screen a registration form." });
   }
 
   try {
@@ -580,17 +842,22 @@ router.post("/realtors/screen-registration-form", async (req, res) => {
   }
 });
 
-router.post("/realtors/screen-registration-form/save", async (req, res) => {
-  const { adminName, adminPassword, record } = req.body || {};
-  if (!isValidAdminCredentials(adminName, adminPassword)) {
-    return res.status(401).json({ error: "Admin credentials are required to save a screened Realtor record." });
+router.post("/realtors/screen-registration-form/save", requireRole("admin"), async (req, res) => {
+  const { record } = req.body || {};
+  try {
+    const result = await createRealtorRecord(record);
+    if (result.status === 201) {
+      const audit = await auditAction(req.user, "realtor.registered_from_form", "realtor", result.body.record["REALTOR ID NO"]);
+      return res.status(result.status).json({ ...result.body, ...audit });
+    }
+    return res.status(result.status).json(result.body);
+  } catch (error) {
+    console.error("Unable to save a screened Realtor record.", error);
+    return res.status(error.status || 500).json({ error: error.status ? error.message : "Unable to save the screened Realtor record." });
   }
-
-  const result = await createRealtorRecord(record);
-  return res.status(result.status).json(result.body);
 });
 
-router.post("/ai/chat", async (req, res) => {
+router.post("/ai/chat", requireRole("admin"), async (req, res) => {
   const { prompt, rows } = req.body || {};
 
   if (!prompt || !String(prompt).trim()) {
@@ -606,63 +873,88 @@ router.post("/ai/chat", async (req, res) => {
   }
 });
 
-router.put("/realtors/:id", async (req, res) => {
-  const index = Number(req.params.id);
-  const record = req.body || {};
-  const records = await readRecords();
-
-  if (!Number.isInteger(index) || index < 0 || index >= records.length) {
-    return res.status(404).json({ error: "Realtor not found" });
-  }
-
-  const updatedRecord = { ...records[index], ...record };
+router.put("/realtors/:id", requireRole("admin"), async (req, res) => {
   try {
-    validateRealtorProfilePhoto(updatedRecord);
+    const index = Number(req.params.id);
+    const record = req.body || {};
+    const records = await readRecords();
+
+    if (!Number.isInteger(index) || index < 0 || index >= records.length) {
+      return res.status(404).json({ error: "Realtor not found" });
+    }
+
+    const updatedRecord = { ...records[index], ...record };
+    try {
+      validateRealtorProfilePhoto(updatedRecord);
+    } catch (error) {
+      return res.status(error.status || 400).json({ error: error.message });
+    }
+    records[index] = updatedRecord;
+    const saved = await writeRecords(records);
+    if (!saved) return res.status(500).json({ error: "The Realtor record could not be saved." });
+    const audit = await auditAction(req.user, "realtor.updated", "realtor", updatedRecord["REALTOR ID NO"]);
+    return res.json({ record: records[index], ...audit });
   } catch (error) {
-    return res.status(error.status || 400).json({ error: error.message });
+    console.error("Unable to update a Realtor record.", error);
+    return res.status(error.status || 500).json({ error: error.status ? error.message : "Unable to update this Realtor record." });
   }
-  records[index] = updatedRecord;
-  await writeRecords(records);
-  return res.json({ record: records[index] });
 });
 
-router.delete("/realtors/:id", async (req, res) => {
-  const index = Number(req.params.id);
-  const records = await readRecords();
+router.delete("/realtors/:id", requireRole("admin"), async (req, res) => {
+  try {
+    const index = Number(req.params.id);
+    const records = await readRecords();
 
-  if (!Number.isInteger(index) || index < 0 || index >= records.length) {
-    return res.status(404).json({ error: "Realtor not found" });
+    if (!Number.isInteger(index) || index < 0 || index >= records.length) {
+      return res.status(404).json({ error: "Realtor not found" });
+    }
+
+    const deletedRealtorId = records[index]["REALTOR ID NO"];
+    records.splice(index, 1);
+    const saved = await writeRecords(records);
+    if (!saved) return res.status(500).json({ error: "The Realtor record could not be deleted." });
+    const audit = await auditAction(req.user, "realtor.deleted", "realtor", deletedRealtorId);
+    return res.json({ success: true, ...audit });
+  } catch (error) {
+    console.error("Unable to delete a Realtor record.", error);
+    return res.status(error.status || 500).json({ error: error.status ? error.message : "Unable to delete this Realtor record." });
   }
-
-  records.splice(index, 1);
-  await writeRecords(records);
-  return res.json({ success: true });
 });
 
 router.get("/dashboard", async (req, res) => {
-  const { role, phone } = req.query;
-  const records = await readRecords();
+  try {
+    const { role } = req.query;
 
-  if (!role) {
-    return res.status(400).json({ error: "role is required" });
+    if (!role) {
+      return res.status(400).json({ error: "role is required" });
+    }
+
+    const user = readSession(req);
+    if (!user) return res.status(401).json({ error: "Sign in to load your dashboard." });
+    if (user.role !== role) return res.status(403).json({ error: "This account cannot access that dashboard." });
+
+    const records = await readRecords();
+
+    if (role === "admin") {
+      return res.json({ rows: records });
+    }
+
+    if (role === "referrer") {
+      return res.json({ rows: getReferrerRows(records, user.phone) });
+    }
+
+    if (role === "realtor") {
+      const filtered = records.filter((record) => {
+        return normalizePhone(record["REALTOR PHONE NO"]) === normalizePhone(user.phone);
+      });
+      return res.json({ rows: filtered.map(maskRealtorSensitiveFields) });
+    }
+
+    return res.status(400).json({ error: "Unknown role" });
+  } catch (error) {
+    console.error("Unable to load a dashboard.", error);
+    return res.status(error.status || 500).json({ error: error.status ? error.message : "Unable to load the dashboard." });
   }
-
-  if (role === "admin") {
-    return res.json({ rows: records });
-  }
-
-  if (role === "referrer") {
-    return res.json({ rows: getReferrerRows(records, phone) });
-  }
-
-  if (role === "realtor") {
-    const filtered = records.filter((record) => {
-      return normalize(record["REALTOR PHONE NO"]) === normalize(phone) || normalize(record["REALTOR EMAIL ADDRESS"]) === normalize(phone);
-    });
-    return res.json({ rows: filtered });
-  }
-
-  return res.status(400).json({ error: "Unknown role" });
 });
 
 module.exports = {
@@ -671,6 +963,7 @@ module.exports = {
   getReferrerRows,
   generateNextRealtorId,
   validateRealtorProfilePhoto,
+  maskRealtorSensitiveFields,
   extractRealtorImage,
   askAiAssistant
 };

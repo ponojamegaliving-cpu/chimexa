@@ -39,6 +39,13 @@
           <p id="adminLoginStatus" class="registration-status" role="status" aria-live="polite"></p>
           <button id="adminLoginSubmit" class="registration-submit" type="submit">Sign in</button>
         </form>
+        <form id="adminCodeForm" class="registration-form" hidden>
+          <div class="registration-field">
+            <label for="adminVerificationCode">SMS verification code</label>
+            <input id="adminVerificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+          </div>
+          <button id="adminCodeSubmit" class="registration-submit" type="submit">Verify and continue</button>
+        </form>
       </section>
     </main>
     <script src="/theme.js"></script>

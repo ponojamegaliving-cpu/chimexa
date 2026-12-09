@@ -1,10 +1,11 @@
 const adminCredentialForm = document.getElementById("adminCredentialForm");
+const adminCodeForm = document.getElementById("adminCodeForm");
+const adminVerificationCode = document.getElementById("adminVerificationCode");
 const adminPropertyForm = document.getElementById("adminPropertyForm");
 const adminStatus = document.getElementById("adminStatus");
 const adminTools = document.getElementById("adminTools");
 const adminListingGrid = document.getElementById("adminListingGrid");
 const adminListingCount = document.getElementById("adminListingCount");
-let adminCredentials = null;
 let managedProperties = [];
 
 function escapeAdminHtml(value) {
@@ -34,7 +35,7 @@ async function adminRequest(path, payload = {}) {
   const response = await fetch(`/api/properties/admin${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...adminCredentials, ...payload })
+    body: JSON.stringify(payload)
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "Unable to manage property listings.");
@@ -98,13 +99,47 @@ function propertyPayload(form) {
 adminCredentialForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   setAdminStatus("Checking administrator access…");
-  adminCredentials = Object.fromEntries(new FormData(adminCredentialForm).entries());
   try {
+    const response = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "admin", ...Object.fromEntries(new FormData(adminCredentialForm).entries()) })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Unable to verify administrator access.");
+    if (result.requiresVerification) {
+      adminCredentialForm.hidden = true;
+      adminCodeForm.hidden = false;
+      adminCredentialForm.reset();
+      setAdminStatus(result.message || "Enter the code sent to the administrator phone.");
+      return;
+    }
     await loadManagedProperties();
-    setAdminStatus("Administrator access verified. Credentials remain in memory for this page only.");
+    adminCredentialForm.reset();
+    adminCredentialForm.hidden = true;
+    setAdminStatus("Administrator access verified.");
   } catch (error) {
-    adminCredentials = null;
     setAdminStatus(error.message || "Unable to load property listings.", true);
+  }
+});
+
+adminCodeForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const response = await fetch("/api/login/verify-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: "admin", code: adminVerificationCode.value.trim() })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Unable to verify administrator access.");
+    await loadManagedProperties();
+    adminCodeForm.reset();
+    adminCodeForm.hidden = true;
+    adminCredentialForm.hidden = true;
+    setAdminStatus("Administrator access verified.");
+  } catch (error) {
+    setAdminStatus(error.message || "Unable to verify administrator access.", true);
   }
 });
 
@@ -121,7 +156,7 @@ adminPropertyForm.addEventListener("submit", async (event) => {
     });
     adminPropertyForm.reset();
     await loadManagedProperties();
-    setAdminStatus(`Published “${result.property.title}”.`);
+    setAdminStatus(`Published “${result.property.title}”.${result.notificationWarning ? ` ${result.notificationWarning}` : ""}${result.auditWarning ? ` ${result.auditWarning}` : ""}`);
   } catch (error) {
     setAdminStatus(error.message || "Unable to publish this listing.", true);
   }
@@ -139,11 +174,11 @@ adminListingGrid.addEventListener("click", async (event) => {
   setAdminStatus(action === "delete" ? "Deleting listing…" : "Updating listing review…");
   try {
     if (action === "delete") {
-      await adminRequest(`/${encodeURIComponent(id)}/delete`);
-      setAdminStatus(`Deleted “${property.title}”.`);
+      const result = await adminRequest(`/${encodeURIComponent(id)}/delete`);
+      setAdminStatus(`Deleted “${property.title}”.${result.auditWarning ? ` ${result.auditWarning}` : ""}`);
     } else if (action === "review") {
-      await adminRequest(`/${encodeURIComponent(id)}/review`, { status: button.dataset.status });
-      setAdminStatus(`Updated “${property.title}” to ${button.dataset.status}.`);
+      const result = await adminRequest(`/${encodeURIComponent(id)}/review`, { status: button.dataset.status });
+      setAdminStatus(`Updated “${property.title}” to ${button.dataset.status}.${result.notificationWarning ? ` ${result.notificationWarning}` : ""}${result.auditWarning ? ` ${result.auditWarning}` : ""}`);
     }
     await loadManagedProperties();
   } catch (error) {

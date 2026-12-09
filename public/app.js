@@ -1,4 +1,8 @@
 const loginBtn = document.getElementById("loginBtn");
+const logoutBtn = document.getElementById("logoutBtn");
+const loginCodeFields = document.getElementById("loginCodeFields");
+const loginCodeInput = document.getElementById("loginCode");
+const verifyLoginBtn = document.getElementById("verifyLoginBtn");
 const loadDashboardBtn = document.getElementById("loadDashboardBtn");
 const loginValueInput = document.getElementById("loginValue");
 const roleSelect = document.getElementById("role");
@@ -25,6 +29,11 @@ let editingIndex = null;
 
 function updateLoginFields() {
   phoneEmailFields.style.display = "block";
+  loginCodeFields.hidden = true;
+  loginCodeInput.value = "";
+  loginBtn.disabled = false;
+  loginBtn.textContent = "Send verification code";
+  result.textContent = "";
 }
 
 roleSelect.addEventListener("change", updateLoginFields);
@@ -317,6 +326,7 @@ async function importTableText(tableText) {
   adminRows = data.rows || [];
   renderAdminTable(adminRows, adminSearchInput.value);
   result.innerHTML = `<p><strong>Imported</strong> ${adminRows.length} realtor record(s) from the pasted Excel rows.</p>`;
+  if (data.auditWarning) result.innerHTML += `<p>${data.auditWarning}</p>`;
   excelPasteBox.value = "";
   importCsvInput.value = "";
 }
@@ -365,6 +375,7 @@ importCsvInput.addEventListener("change", async (event) => {
   adminRows = data.rows || [];
   renderAdminTable(adminRows, adminSearchInput.value);
   result.innerHTML = `<p><strong>Imported</strong> ${adminRows.length} realtor record(s) from the CSV file.</p>`;
+  if (data.auditWarning) result.innerHTML += `<p>${data.auditWarning}</p>`;
   importCsvInput.value = "";
 });
 cancelEditBtn.addEventListener("click", resetAdminForm);
@@ -378,42 +389,71 @@ loginBtn.addEventListener("click", async () => {
     return;
   }
 
-  const loginValue = loginValueInput.value.trim();
+  const phone = loginValueInput.value.trim();
 
-  if (!loginValue) {
-    result.innerHTML = "<p>Please enter a phone number or email.</p>";
+  if (!phone) {
+    result.textContent = "Please enter your registered phone number.";
     return;
   }
 
-  const response = await fetch("/api/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ loginValue, role })
-  });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    result.innerHTML = `<p>${data.error}</p>`;
-    adminOnlyBox.style.display = "none";
-    return;
+  loginBtn.disabled = true;
+  try {
+    const response = await fetch("/api/login/request-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, role })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Unable to request a verification code.");
+    loginCodeFields.hidden = false;
+    loginCodeInput.focus();
+    result.textContent = data.message;
+  } catch (error) {
+    result.textContent = error.message || "Unable to request a verification code.";
+  } finally {
+    loginBtn.disabled = false;
   }
+});
 
-  currentUser = data.user;
-  result.innerHTML = `
-    <p><strong>Logged in as:</strong> ${currentUser.name}</p>
-    <p><strong>Role:</strong> <span class="badge">${currentUser.role}</span></p>
-    <p><strong>Phone:</strong> ${currentUser.phone}</p>
-    <p><strong>Email:</strong> ${currentUser.email}</p>
-  `;
+verifyLoginBtn.addEventListener("click", async () => {
+  const phone = loginValueInput.value.trim();
+  const role = roleSelect.value;
+  verifyLoginBtn.disabled = true;
+  try {
+    const response = await fetch("/api/login/verify-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, role, code: loginCodeInput.value.trim() })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Unable to verify this code.");
 
-  if (currentUser.role === "admin") {
-    adminOnlyBox.style.display = "block";
-    const adminResponse = await fetch("/api/dashboard?role=admin");
-    const adminData = await adminResponse.json();
-    renderAdminTable(adminData.rows || []);
-  } else {
+    currentUser = data.user;
+    loginCodeFields.hidden = true;
+    result.textContent = `Logged in as ${currentUser.name} (${currentUser.role}).`;
     adminOnlyBox.style.display = "none";
+    logoutBtn.hidden = false;
+  } catch (error) {
+    result.textContent = error.message || "Unable to verify this code.";
+  } finally {
+    verifyLoginBtn.disabled = false;
+  }
+});
+
+logoutBtn.addEventListener("click", async () => {
+  logoutBtn.disabled = true;
+  try {
+    const response = await fetch("/api/logout", { method: "POST" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Unable to log out.");
+    currentUser = null;
+    logoutBtn.hidden = true;
+    adminOnlyBox.style.display = "none";
+    result.textContent = "You are signed out.";
+  } catch (error) {
+    result.textContent = error.message || "Unable to log out. Try again.";
+  } finally {
+    logoutBtn.disabled = false;
   }
 });
 

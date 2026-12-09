@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { google } = require("googleapis");
 const { records: fallbackRecords } = require("./data");
+const { sql, connectDB, isDatabaseConfigured } = require("./db");
 
 function getLocalCsvPath() {
   return process.env.REALTORS_CSV_PATH || path.join(__dirname, "realtors.csv");
@@ -197,18 +198,21 @@ function recordsToCsv(records) {
   return rows.map((row) => row.map(escapeCsvCell).join(",")).join("\n") + "\n";
 }
 
-function readLocalCsvRecords() {
+function readLocalCsvRecords({ strict = false } = {}) {
   try {
     const localCsvPath = getLocalCsvPath();
     if (!fs.existsSync(localCsvPath)) {
+      if (strict) throw new Error(`Local realtor CSV file does not exist: ${localCsvPath}`);
       fs.writeFileSync(localCsvPath, recordsToCsv(fallbackRecords), "utf8");
       return [...fallbackRecords];
     }
 
     const csvText = fs.readFileSync(localCsvPath, "utf8");
     const rows = csvToRecords(csvText);
+    if (strict && rows.length === 0) throw new Error("Local realtor CSV file contains no records.");
     return rows.length ? rows : [...fallbackRecords];
   } catch (error) {
+    if (strict) throw error;
     console.warn("Local CSV read failed. Falling back to sample data:", error.message || error);
     return [...fallbackRecords];
   }
@@ -252,10 +256,11 @@ async function ensureSheetHeaders() {
   return true;
 }
 
-async function readRecords() {
+async function readLegacyRecords({ strict = false } = {}) {
   try {
     const sheets = await getSheetsApi();
     if (!sheets) {
+      if (strict) throw new Error("Google Sheets credentials are not configured.");
       return validateRecordCapacity(readLocalCsvRecords());
     }
 
@@ -268,17 +273,77 @@ async function readRecords() {
 
     const values = response.data.values || [];
     if (values.length === 0) {
+      if (strict) throw new Error("The configured Google Sheet is empty; refusing to migrate fallback data.");
       return validateRecordCapacity(readLocalCsvRecords());
     }
 
-    return validateRecordCapacity(rowsToRecords(values));
+    const records = validateRecordCapacity(rowsToRecords(values));
+    if (strict && records.length === 0) throw new Error("The configured Google Sheet contains no realtor records.");
+    return records;
   } catch (error) {
+    if (strict) throw error;
     console.warn("Google Sheets read failed. Falling back to local CSV:", error.message || error);
     return validateRecordCapacity(readLocalCsvRecords());
   }
 }
 
-async function writeRecords(records) {
+async function readSqlServerRecords() {
+  const pool = await connectDB();
+  const result = await pool.request().query("SELECT [RecordJson] FROM dbo.RealtorRecords ORDER BY [SortOrder]");
+  return validateRecordCapacity(result.recordset.map((row) => {
+    try {
+      return JSON.parse(row.RecordJson);
+    } catch (cause) {
+      const error = new Error("A realtor record in SQL Server contains invalid JSON.");
+      error.cause = cause;
+      throw error;
+    }
+  }));
+}
+
+async function writeSqlServerRecords(records) {
+  const validatedRecords = validateRecordCapacity(records);
+  const pool = await connectDB();
+  const transaction = new sql.Transaction(pool);
+  await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+  try {
+    const lockRequest = new sql.Request(transaction);
+    await lockRequest.query(`
+      DECLARE @lockResult INT;
+      EXEC @lockResult = sp_getapplock
+        @Resource = N'realtor-records-write',
+        @LockMode = N'Exclusive',
+        @LockOwner = N'Transaction',
+        @LockTimeout = 10000;
+      IF @lockResult < 0 THROW 51000, 'Unable to acquire the realtor record write lock.', 1;
+    `);
+    await new sql.Request(transaction).query("DELETE FROM dbo.RealtorRecords");
+
+    for (let offset = 0; offset < validatedRecords.length; offset += 5000) {
+      const table = new sql.Table("dbo.RealtorRecords");
+      table.create = false;
+      table.columns.add("SortOrder", sql.Int, { nullable: false });
+      table.columns.add("RecordJson", sql.NVarChar(sql.MAX), { nullable: false });
+      validatedRecords.slice(offset, offset + 5000).forEach((record, index) => {
+        table.rows.add(offset + index, JSON.stringify(record));
+      });
+      await new sql.Request(transaction).bulk(table);
+    }
+
+    await transaction.commit();
+    return true;
+  } catch (error) {
+    await transaction.rollback();
+    throw error;
+  }
+}
+
+async function readRecords() {
+  if (isDatabaseConfigured()) return readSqlServerRecords();
+  return readLegacyRecords();
+}
+
+async function writeLegacyRecords(records) {
   try {
     const validatedRecords = validateRecordCapacity(records);
     const sheets = await getSheetsApi();
@@ -305,6 +370,11 @@ async function writeRecords(records) {
     console.warn("Google Sheets write failed. Writing to local CSV instead:", error.message || error);
     return writeLocalCsvRecords(records);
   }
+}
+
+async function writeRecords(records) {
+  if (isDatabaseConfigured()) return writeSqlServerRecords(records);
+  return writeLegacyRecords(records);
 }
 
 async function importCsvRecords(csvText) {
@@ -349,7 +419,10 @@ module.exports = {
   MAX_REALTOR_RECORDS,
   DEFAULT_HEADERS,
   readRecords,
+  readLegacyRecords,
+  readLocalCsvRecords,
   writeRecords,
+  writeSqlServerRecords,
   importCsvRecords,
   validateRecordCapacity,
   isGoogleSheetEnabled: Boolean(SHEET_ID && SERVICE_ACCOUNT_EMAIL && SERVICE_ACCOUNT_PRIVATE_KEY),

@@ -268,12 +268,16 @@ propertySubmissionForm.addEventListener("submit", async (event) => {
     const response = await fetch("/api/properties/submissions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ realtorPhone: form.realtorPhone, property })
+      body: JSON.stringify({ property })
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Unable to submit this property.");
     propertySubmissionForm.reset();
-    submissionStatus.textContent = result.message || "Your listing was submitted for review.";
+    submissionStatus.textContent = [
+      result.message || "Your listing was submitted for review.",
+      result.notificationWarning,
+      result.auditWarning
+    ].filter(Boolean).join(" ");
     submissionStatus.classList.add("form-status-success");
   } catch (error) {
     submissionStatus.textContent = error.message || "Unable to reach the server. Please try again.";

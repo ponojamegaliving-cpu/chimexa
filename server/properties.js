@@ -1,6 +1,7 @@
 const fs = require("fs/promises");
 const path = require("path");
 const { randomUUID } = require("crypto");
+const { sql, connectDB, isDatabaseConfigured } = require("./db");
 
 const PROPERTY_TYPES = ["land"];
 const LISTING_TYPES = ["sale"];
@@ -170,6 +171,25 @@ function cloneProperties(properties) {
 }
 
 async function readProperties() {
+  if (isDatabaseConfigured()) {
+    const pool = await connectDB();
+    const result = await pool.request().query("SELECT [PropertyJson] FROM dbo.PropertyListings ORDER BY [CreatedAt], [Id]");
+    const submittedProperties = result.recordset.map((row) => {
+      try {
+        return JSON.parse(row.PropertyJson);
+      } catch (cause) {
+        const error = new Error("A property listing in SQL Server contains invalid JSON.");
+        error.cause = cause;
+        throw error;
+      }
+    });
+    const officialIds = new Set(officialProperties.map((property) => property.id));
+    const cleanSubmissions = submittedProperties.filter((property) =>
+      property.isDemo !== true && !officialIds.has(property.id) && property.isOfficial !== true
+    );
+    return [...cloneProperties(officialProperties), ...cleanSubmissions];
+  }
+
   let data;
   try {
     data = await fs.readFile(getPropertiesPath(), "utf8");
@@ -206,6 +226,37 @@ async function writeProperties(properties) {
   const persistableProperties = properties.filter((property) =>
     property.isDemo !== true && !officialIds.has(property.id) && property.isOfficial !== true
   );
+  if (isDatabaseConfigured()) {
+    const pool = await connectDB();
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+    try {
+      await new sql.Request(transaction).query(`
+        DECLARE @lockResult INT;
+        EXEC @lockResult = sp_getapplock
+          @Resource = N'property-listings-write',
+          @LockMode = N'Exclusive',
+          @LockOwner = N'Transaction',
+          @LockTimeout = 10000;
+        IF @lockResult < 0 THROW 51000, 'Unable to acquire the property listing write lock.', 1;
+      `);
+      await new sql.Request(transaction).query("DELETE FROM dbo.PropertyListings");
+      if (persistableProperties.length) {
+        const table = new sql.Table("PropertyListings");
+        table.create = false;
+        table.columns.add("Id", sql.NVarChar(100), { nullable: false });
+        table.columns.add("PropertyJson", sql.NVarChar(sql.MAX), { nullable: false });
+        persistableProperties.forEach((property) => table.rows.add(property.id, JSON.stringify(property)));
+        await new sql.Request(transaction).bulk(table);
+      }
+      await transaction.commit();
+      return;
+    } catch (error) {
+      await transaction.rollback();
+      throw error;
+    }
+  }
+
   const filePath = getPropertiesPath();
   const temporaryPath = `${filePath}.${process.pid}.${randomUUID()}.tmp`;
   await fs.mkdir(path.dirname(filePath), { recursive: true });

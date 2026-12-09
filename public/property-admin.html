@@ -16,6 +16,7 @@
       </a>
       <nav class="market-nav" aria-label="Admin navigation">
         <a href="/properties.html">View marketplace</a>
+        <a href="/admin/operations">Leads &amp; ledger</a>
         <a href="/">Realtor Portal</a>
       </nav>
     </header>
@@ -28,6 +29,10 @@
         <label>Admin name<input name="adminName" autocomplete="username" required /></label>
         <label>Password<input name="adminPassword" type="password" autocomplete="current-password" required /></label>
         <button class="search-button" type="submit">Load listings</button>
+      </form>
+      <form id="adminCodeForm" class="admin-credential" hidden>
+        <label>SMS verification code<input id="adminVerificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required /></label>
+        <button class="search-button" type="submit">Verify administrator</button>
       </form>
 
       <p id="adminStatus" class="admin-status" role="status" aria-live="polite"></p>

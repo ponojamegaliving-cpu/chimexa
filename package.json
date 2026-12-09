@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node server/server.js",
     "dev": "nodemon server/server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "migrate:realtors": "node scripts/migrate-realtors-to-sql.js",
+    "migrate:properties": "node scripts/migrate-properties-to-sql.js"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",

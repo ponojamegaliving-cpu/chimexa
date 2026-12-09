@@ -202,8 +202,13 @@ function parseSavedUser() {
   }
 }
 
-function redirectToLogin() {
+async function redirectToLogin() {
   localStorage.removeItem("realtorCurrentUser");
+  try {
+    await fetch("/api/logout", { method: "POST" });
+  } catch (error) {
+    console.error("Unable to clear the admin session on the server.", error);
+  }
   window.location.href = "/admin";
 }
 
@@ -902,7 +907,7 @@ async function saveAdminRecord(event) {
 
   await loadAdminRows();
   resetAdminForm();
-  alert(`${editingIndex !== null ? "Updated" : "Added"} realtor successfully.`);
+  alert(`${editingIndex !== null ? "Updated" : "Added"} realtor successfully.${data.auditWarning ? ` ${data.auditWarning}` : ""}`);
 }
 
 async function importTableText(tableText) {
@@ -986,7 +991,7 @@ async function importTableText(tableText) {
 
   adminRows = data.rows || [];
   renderAdminTable(adminRows, adminSearchInput.value);
-  alert(`Imported ${adminRows.length} realtor record(s) from the pasted Excel rows.`);
+  alert(`Imported ${adminRows.length} realtor record(s) from the pasted Excel rows.${data.auditWarning ? ` ${data.auditWarning}` : ""}`);
   excelPasteBox.value = "";
   importCsvInput.value = "";
 }
@@ -1048,7 +1053,7 @@ importCsvInput.addEventListener("change", async (event) => {
 
   adminRows = data.rows || [];
   renderAdminTable(adminRows, adminSearchInput.value);
-  alert(`Imported ${adminRows.length} realtor record(s) from the CSV file.`);
+  alert(`Imported ${adminRows.length} realtor record(s) from the CSV file.${data.auditWarning ? ` ${data.auditWarning}` : ""}`);
   importCsvInput.value = "";
 });
 

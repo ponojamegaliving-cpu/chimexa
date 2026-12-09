@@ -38,7 +38,6 @@ const saveButton = document.getElementById("saveReviewedBtn");
 const statusMessage = document.getElementById("screeningStatus");
 const reviewSection = document.getElementById("screeningReview");
 const reviewRows = document.getElementById("screeningReviewRows");
-const adminPasswordInput = document.getElementById("adminPassword");
 
 let frontImageData = "";
 let backImageData = "";
@@ -211,11 +210,6 @@ async function analyzeForm() {
     window.location.replace("/");
     return;
   }
-  if (!adminPasswordInput.value) {
-    setStatus("Enter your admin password to authorize form screening.", true);
-    adminPasswordInput.focus();
-    return;
-  }
   if (!frontImageData || !backImageData) {
     setStatus("Choose a photo of both the front and back of the form.", true);
     return;
@@ -238,9 +232,7 @@ async function analyzeForm() {
         frontImageData,
         backImageData,
         frontText,
-        backText,
-        adminName: admin.name,
-        adminPassword: adminPasswordInput.value
+        backText
       })
     });
     const data = await readResponse(response);
@@ -251,7 +243,6 @@ async function analyzeForm() {
     setStatus(error.message, true);
   } finally {
     analyzeButton.disabled = false;
-    adminPasswordInput.value = "";
   }
 }
 
@@ -259,11 +250,6 @@ async function saveReviewedRecord() {
   const admin = currentAdmin();
   if (!admin) {
     window.location.replace("/");
-    return;
-  }
-  if (!adminPasswordInput.value) {
-    setStatus("Enter your admin password to authorize saving this record.", true);
-    adminPasswordInput.focus();
     return;
   }
 
@@ -282,18 +268,15 @@ async function saveReviewedRecord() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        adminName: admin.name,
-        adminPassword: adminPasswordInput.value,
         record
       })
     });
     const data = await readResponse(response);
-    setStatus(`Saved ${data.record["REALTORS NAME"]} (${data.record["REALTOR ID NO"]}). The uploaded images were not saved.`);
+    setStatus(`Saved ${data.record["REALTORS NAME"]} (${data.record["REALTOR ID NO"]}). The uploaded images were not saved.${data.auditWarning ? ` ${data.auditWarning}` : ""}`);
   } catch (error) {
     setStatus(error.message, true);
   } finally {
     saveButton.disabled = false;
-    adminPasswordInput.value = "";
   }
 }
 
@@ -303,7 +286,6 @@ function clearForm() {
   uncertainFields = new Set();
   frontInput.value = "";
   backInput.value = "";
-  adminPasswordInput.value = "";
   document.getElementById("frontPreview").removeAttribute("src");
   document.getElementById("backPreview").removeAttribute("src");
   document.getElementById("frontPreviewWrap").classList.add("hidden");

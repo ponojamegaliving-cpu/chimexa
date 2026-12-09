@@ -3,6 +3,7 @@ services:
     name: realtor-referral-app
     env: node
     plan: free
+    healthCheckPath: /health/ready
     buildCommand: npm install
     startCommand: npm start
     envVars:
@@ -14,7 +15,29 @@ services:
         value: 0.0.0.0
       - key: ADMIN_NAME
         sync: false
+      - key: ADMIN_PHONE
+        sync: false
       - key: ADMIN_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: DB_SERVER
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_PORT
+        value: 1433
+      - key: TRUST_PROXY
+        value: 1
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
         sync: false
       - key: GOOGLE_SHEET_ID
         sync: false

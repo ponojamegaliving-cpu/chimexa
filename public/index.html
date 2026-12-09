@@ -48,11 +48,17 @@
           </select>
 
           <div id="phoneEmailFields">
-            <label for="loginValue">Phone number or email</label>
-            <input id="loginValue" type="text" placeholder="Enter phone or email" />
+            <label for="loginValue">Registered phone number</label>
+            <input id="loginValue" type="tel" autocomplete="tel" placeholder="Enter your registered phone number" />
           </div>
 
-          <button id="loginBtn">Login</button>
+          <button id="loginBtn" type="button">Send verification code</button>
+          <button id="logoutBtn" type="button" class="secondary-btn" hidden>Log out</button>
+          <div id="loginCodeFields" hidden>
+            <label for="loginCode">SMS verification code</label>
+            <input id="loginCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+            <button id="verifyLoginBtn" type="button">Verify and sign in</button>
+          </div>
           <p class="registration-prompt">New to the network? <a href="/register.html">Register as a realtor</a></p>
           <div class="admin-entry">
             <a class="admin-entry-icon" href="/admin" aria-label="Administrator sign in" title="Administrator sign in">

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#07552b" />
+    <title>Admin Operations | Crystal Garden</title>
+    <link rel="stylesheet" href="/properties.css" />
+    <script src="/admin-operations.js" defer></script>
+  </head>
+  <body class="admin-page">
+    <header class="market-header admin-header">
+      <a class="market-brand" href="/properties.html" aria-label="Crystal Garden Estate land for sale">
+        <img class="market-logo" src="/assets/estate/brand-logo.png" alt="Crystal Garden Estate" />
+        <span class="market-brand-tagline">Low Cost, Bigger Value</span>
+      </a>
+      <nav class="market-nav" aria-label="Admin navigation">
+        <a href="/realtors.html">Realtor records</a>
+        <a href="/properties/manage">Property listings</a>
+        <button id="operationsLogout" type="button">Sign out</button>
+      </nav>
+    </header>
+    <main class="admin-main">
+      <span class="market-eyebrow">Administrator tools</span>
+      <h1>Leads, payment records, and audit history</h1>
+      <p>Payment entries are an internal ledger only. This page does not collect or process payments.</p>
+      <p id="operationsStatus" class="admin-status" role="status" aria-live="polite"></p>
+
+      <div class="admin-operations-grid">
+        <section class="admin-operation-panel">
+          <h2>Lead tracking</h2>
+          <form id="leadForm" class="property-form">
+            <label>Client name<input name="clientName" required maxlength="160" /></label>
+            <label>Phone<input name="phone" type="tel" required maxlength="40" /></label>
+            <label>Email<input name="email" type="email" maxlength="200" /></label>
+            <label>Source<input name="source" maxlength="80" placeholder="Website, referral, event..." /></label>
+            <label>Assign Realtor ID<input name="assignedRealtorId" maxlength="100" /></label>
+            <label>Follow-up date<input name="followUpAt" type="datetime-local" /></label>
+            <label>Notes<textarea name="notes" rows="3" maxlength="2000"></textarea></label>
+            <button class="search-button" type="submit">Add lead</button>
+          </form>
+          <div id="leadsList" class="admin-operation-list"></div>
+        </section>
+
+        <section class="admin-operation-panel">
+          <h2>Payment and commission ledger</h2>
+          <form id="ledgerForm" class="property-form">
+            <label>Realtor ID<input name="realtorId" required maxlength="100" /></label>
+            <label>Entry type
+              <select name="entryType" required>
+                <option value="registration">Registration fee</option>
+                <option value="commission">Commission</option>
+                <option value="refund">Refund</option>
+                <option value="adjustment">Adjustment</option>
+              </select>
+            </label>
+            <label>Amount (NGN)<input name="amount" type="number" min="0.01" step="0.01" required /></label>
+            <label>Status
+              <select name="status">
+                <option value="pending">Pending</option>
+                <option value="paid">Paid</option>
+                <option value="void">Void</option>
+              </select>
+            </label>
+            <label>Reference<input name="reference" maxlength="120" /></label>
+            <label>Date<input name="occurredAt" type="datetime-local" /></label>
+            <label>Notes<textarea name="notes" rows="3" maxlength="1000"></textarea></label>
+            <button class="search-button" type="submit">Add ledger entry</button>
+          </form>
+          <div id="ledgerList" class="admin-operation-list"></div>
+        </section>
+      </div>
+
+      <section class="admin-operation-panel admin-audit-panel">
+        <h2>Recent audit events</h2>
+        <div id="auditList" class="admin-operation-list"></div>
+      </section>
+    </main>
+  </body>
+</html>
